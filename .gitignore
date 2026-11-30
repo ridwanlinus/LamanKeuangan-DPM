@@ -11,3 +11,5 @@ node_modules/
 # Kredensial deploy lokal (jangan pernah di-commit).
 .deploy-secrets
 .vercel/
+.vercel
+.env*
