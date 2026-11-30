@@ -7,3 +7,7 @@ data/*.json
 Thumbs.db
 *.swp
 node_modules/
+
+# Kredensial deploy lokal (jangan pernah di-commit).
+.deploy-secrets
+.vercel/
