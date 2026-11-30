@@ -27,12 +27,13 @@ import {
   createCategory,
   createProject,
   createTransaction,
-  dbPath,
   deleteCashflow,
   deleteCategory,
   deleteProject,
   deleteTransaction,
+  openStore,
   readAll,
+  storageInfo,
   updateCashflow,
   updateCategory,
   updateProject,
@@ -77,9 +78,11 @@ function sendJson(res, status, payload) {
 }
 
 function sendError(res, error) {
-  const status = error instanceof HttpError ? error.status : 500;
-  if (status >= 500) console.error("[lamankeungan]", error);
-  sendJson(res, status, { error: status >= 500 ? "Terjadi kesalahan pada server." : error.message });
+  const known = error instanceof HttpError;
+  const status = known ? error.status : 500;
+  if (!known || status >= 500) console.error("[lamankeungan]", error);
+  // Pesan HttpError selalu ditampilkan agar masalah penyimpanan/kredensial jelas.
+  sendJson(res, status, { error: known ? error.message : "Terjadi kesalahan pada server." });
 }
 
 async function readJson(req) {
@@ -116,7 +119,8 @@ async function handleApi(req, res, url) {
   const method = req.method || "GET";
 
   if (resource === "health") {
-    return sendJson(res, 200, { ok: true, data: dbPath() });
+    const storage = storageInfo();
+    return sendJson(res, 200, { ok: true, data: storage.target, storage: storage.mode });
   }
 
   if (resource === "meta") {
@@ -129,36 +133,39 @@ async function handleApi(req, res, url) {
     });
   }
 
+  // Muat data terbaru; pada backend Redis dibaca ulang tiap permintaan.
+  await openStore();
+
   if (resource === "data" && method === "GET") {
     return sendJson(res, 200, readAll());
   }
 
   if (resource === "projects") {
-    if (!id && method === "POST") return sendJson(res, 201, createProject(await readJson(req)));
-    if (id && method === "PUT") return sendJson(res, 200, updateProject(id, await readJson(req)));
-    if (id && method === "DELETE") return sendJson(res, 200, deleteProject(id));
+    if (!id && method === "POST") return sendJson(res, 201, await createProject(await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateProject(id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteProject(id));
     throw new HttpError(405, "Metode tidak didukung untuk proyek.");
   }
 
   if (resource === "categories") {
-    if (!id && method === "POST") return sendJson(res, 201, createCategory(await readJson(req)));
-    if (id && method === "PUT") return sendJson(res, 200, updateCategory(id, await readJson(req)));
-    if (id && method === "DELETE") return sendJson(res, 200, deleteCategory(id));
+    if (!id && method === "POST") return sendJson(res, 201, await createCategory(await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateCategory(id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteCategory(id));
     throw new HttpError(405, "Metode tidak didukung untuk kategori.");
   }
 
   if (resource === "transactions") {
-    if (!id && method === "POST") return sendJson(res, 201, createTransaction(await readJson(req)));
-    if (id && method === "PUT") return sendJson(res, 200, updateTransaction(id, await readJson(req)));
-    if (id && method === "DELETE") return sendJson(res, 200, deleteTransaction(id));
+    if (!id && method === "POST") return sendJson(res, 201, await createTransaction(await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateTransaction(id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteTransaction(id));
     throw new HttpError(405, "Metode tidak didukung untuk transaksi.");
   }
 
   if (resource === "cashflow") {
     if (!id && method === "GET") return sendJson(res, 200, readAll().cashflow);
-    if (!id && method === "POST") return sendJson(res, 201, createCashflow(await readJson(req)));
-    if (id && method === "PUT") return sendJson(res, 200, updateCashflow(id, await readJson(req)));
-    if (id && method === "DELETE") return sendJson(res, 200, deleteCashflow(id));
+    if (!id && method === "POST") return sendJson(res, 201, await createCashflow(await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateCashflow(id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteCashflow(id));
     throw new HttpError(405, "Metode tidak didukung untuk cashflow.");
   }
 
@@ -310,7 +317,8 @@ async function start() {
   const shown = HOST === "0.0.0.0" || HOST === "::" ? "localhost" : HOST;
   const url = `http://${shown}:${port}`;
   console.log(`LamanKeuangan Web berjalan di ${url}`);
-  console.log(`Data: ${dbPath()}`);
+  const storage = storageInfo();
+  console.log(`Data: ${storage.target} (${storage.mode})`);
   console.log("Biarkan terminal ini tetap terbuka; tekan Ctrl+C untuk menghentikan.");
   openBrowser(url);
 }

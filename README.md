@@ -41,6 +41,32 @@ membuka peramban sendiri bila dijalankan dari sesi desktop.
 5. Alamat `http://0.0.0.0:8090` tidak bisa dibuka; itu hanya alamat dengaran.
    Gunakan `localhost`.
 
+## Deploy ke Vercel
+
+Vercel menjalankan aplikasi sebagai serverless function: folder aplikasi
+read-only dan memori tidak bertahan antar-instans. Karena itu server memakai
+**Vercel KV / Upstash Redis** bila variabel lingkungan ini tersedia:
+
+```
+KV_REST_API_URL=...
+KV_REST_API_TOKEN=...
+```
+
+Langkah:
+
+1. Buka project di dashboard Vercel → **Storage** → **Create Database** → pilih
+   **Upstash Redis**, lalu hubungkan ke project. Vercel menambahkan kedua
+   variabel di atas secara otomatis.
+2. **Redeploy** project agar variabel terbaca.
+3. Buka `https://<domain>/api/health`; jawaban `"storage":"redis"` berarti
+   data tersimpan permanen.
+
+Tanpa KV, halaman tetap terbuka tetapi tambah/ubah/hapus ditolak dengan pesan
+"Server ini tidak bisa menulis berkas data (folder read-only)…" karena
+filesystem Vercel tidak bisa ditulisi. Di mesin/VPS biasa (atau Render,
+Railway) penyimpanan berkas tetap dipakai, dan `LK_DATA_DIR` bisa diarahkan ke
+folder data permanen.
+
 ## Data
 
 - Berkas data: `data/lamankeungan.json`, dibuat otomatis saat pertama
@@ -106,7 +132,7 @@ POST   /api/cashflow            buat transaksi cashflow (kind: masuk/keluar)
 PUT    /api/cashflow/:id        ubah transaksi cashflow
 DELETE /api/cashflow/:id        hapus transaksi cashflow
 POST   /api/export              hasilkan laporan Excel (menerima isi tabel)
-GET    /api/health              status server dan lokasi berkas data
+GET    /api/health              status server, lokasi data, mode penyimpanan (file/redis)
 ```
 
 Kesalahan dikembalikan sebagai `{"error": "pesan"}` dengan status 4xx/5xx.
