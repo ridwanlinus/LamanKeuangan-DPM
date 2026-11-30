@@ -44,25 +44,30 @@ membuka peramban sendiri bila dijalankan dari sesi desktop.
 ## Deploy ke Vercel
 
 Vercel menjalankan aplikasi sebagai serverless function: folder aplikasi
-read-only dan memori tidak bertahan antar-instans. Karena itu server memakai
-**Vercel KV / Upstash Redis** bila variabel lingkungan ini tersedia:
+read-only dan memori tidak bertahan antar-instans. Karena itu server menyimpan
+data sebagai satu objek JSON di **Supabase Storage** bila variabel lingkungan
+dari integrasi Supabase tersedia:
 
 ```
-KV_REST_API_URL=...
-KV_REST_API_TOKEN=...
+SUPABASE_URL=https://<project>.supabase.co
+SUPABASE_SECRET_KEY=...        # atau SUPABASE_SERVICE_ROLE_KEY (kunci lama)
 ```
 
 Langkah:
 
-1. Buka project di dashboard Vercel → **Storage** → **Create Database** → pilih
-   **Upstash Redis**, lalu hubungkan ke project. Vercel menambahkan kedua
-   variabel di atas secara otomatis.
+1. Pasang integrasi **Supabase** pada project Vercel (Marketplace → Supabase),
+   lalu hubungkan ke project ini. Vercel menyetel variabel di atas otomatis.
 2. **Redeploy** project agar variabel terbaca.
-3. Buka `https://<domain>/api/health`; jawaban `"storage":"redis"` berarti
+3. Buka `https://<domain>/api/health`; jawaban `"storage":"supabase"` berarti
    data tersimpan permanen.
 
-Tanpa KV, halaman tetap terbuka tetapi tambah/ubah/hapus ditolak dengan pesan
-"Server ini tidak bisa menulis berkas data (folder read-only)…" karena
+Bucket privat `lamankeungan` beserta objek `lamankeungan.json` dibuat sendiri
+oleh server pada penyimpanan pertama — tidak ada tabel atau SQL yang perlu
+dijalankan. Nama bucket dan objek bisa diganti lewat `LK_SUPABASE_BUCKET` dan
+`LK_SUPABASE_OBJECT`.
+
+Tanpa Supabase, halaman tetap terbuka tetapi tambah/ubah/hapus ditolak dengan
+pesan "Server ini tidak bisa menulis berkas data (folder read-only)…" karena
 filesystem Vercel tidak bisa ditulisi. Di mesin/VPS biasa (atau Render,
 Railway) penyimpanan berkas tetap dipakai, dan `LK_DATA_DIR` bisa diarahkan ke
 folder data permanen.
@@ -132,7 +137,7 @@ POST   /api/cashflow            buat transaksi cashflow (kind: masuk/keluar)
 PUT    /api/cashflow/:id        ubah transaksi cashflow
 DELETE /api/cashflow/:id        hapus transaksi cashflow
 POST   /api/export              hasilkan laporan Excel (menerima isi tabel)
-GET    /api/health              status server, lokasi data, mode penyimpanan (file/redis)
+GET    /api/health              status server, lokasi data, mode penyimpanan (file/supabase)
 ```
 
 Kesalahan dikembalikan sebagai `{"error": "pesan"}` dengan status 4xx/5xx.

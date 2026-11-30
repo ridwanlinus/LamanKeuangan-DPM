@@ -133,7 +133,7 @@ async function handleApi(req, res, url) {
     });
   }
 
-  // Muat data terbaru; pada backend Redis dibaca ulang tiap permintaan.
+  // Muat data terbaru; pada backend Supabase dibaca ulang tiap permintaan.
   await openStore();
 
   if (resource === "data" && method === "GET") {
