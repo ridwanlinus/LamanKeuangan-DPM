@@ -68,8 +68,7 @@ Langkah penyiapan penyimpanan:
    lalu hubungkan ke project ini. Vercel menyetel variabel di atas otomatis.
 2. **Redeploy** project agar variabel terbaca.
 3. Buka `https://<domain>/api/health`; jawaban `"storage":"supabase"` berarti
-data tersimpan permanen. Bucket `lamankeungan` dan objek datanya dibuat
-   sendiri oleh server pada permintaan pertama.
+data tersimpan permanen.
 
 Bucket privat `lamankeungan` beserta objek `lamankeungan.json` dibuat sendiri
 oleh server pada penyimpanan pertama — tidak ada tabel atau SQL yang perlu
