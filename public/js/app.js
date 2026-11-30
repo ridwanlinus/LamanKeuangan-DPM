@@ -88,6 +88,9 @@ const slug = (value) => String(value || "").replace(/[^a-zA-Z0-9]+/g, "-").repla
 /* --------------------------------------------------------------------- data */
 
 let db = { projects: [], categories: [], transactions: [], cashflow: [] };
+/* Akun yang sedang masuk, dari GET /api/me. */
+let me = null;
+const state = { users: [] };
 
 const ui = {
   view: "overview",
@@ -105,6 +108,10 @@ async function api(path, { method = "GET", body } = {}) {
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 401) {
+    location.replace("/login");
+    throw new Error("Sesi Anda berakhir. Silakan masuk kembali.");
+  }
   if (!res.ok) {
     let message = "Permintaan gagal diproses.";
     try {
@@ -1062,6 +1069,126 @@ function categoriesView() {
   <p class="ledger-foot"><span class="summary">${rows.length} kategori · Total pengeluaran tercatat ${rp(totalSpend)} · Total transaksi ${rp(totalAll)}</span></p>`;
 }
 
+/* -------------------------------------------------------------- pengguna */
+
+async function loadUsers() {
+  state.users = await api("/users");
+}
+
+/** Identitas akun di sidebar, judul halaman, dan menu khusus pemilik. */
+function applyAccount(account) {
+  if (!account) return;
+  me = account;
+  const company = me.company || me.name || me.username || "LamanKeuangan";
+  document.title = `LamanKeuangan ERP — ${company}`;
+  const foot = document.getElementById("foot-company");
+  if (foot) foot.textContent = company;
+
+  const box = document.getElementById("side-user");
+  if (box) {
+    box.hidden = false;
+    document.getElementById("user-name").textContent = me.name || me.username;
+    document.getElementById("user-role").textContent =
+      me.role === "owner"
+        ? "Pemilik akun"
+        : me.unlimited
+          ? "Pengguna · proyek tanpa batas"
+          : `Pengguna · maks ${me.maxProjects} proyek`;
+  }
+
+  const nav = document.getElementById("nav-users");
+  if (nav) nav.hidden = me.role !== "owner";
+}
+
+function usersView() {
+  const rows = state.users;
+  return `
+  <header class="page-head">
+    <div><h1>Pengguna</h1><p>Akun yang bisa masuk dan batas jumlah proyek masing-masing</p></div>
+    <div class="head-actions">
+      <button class="btn primary" data-action="new-user">+ Pengguna</button>
+    </div>
+  </header>
+
+  <article class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th class="num">Proyek</th><th class="num">Batas proyek</th><th></th></tr></thead>
+        <tbody>
+          ${rows.length
+            ? rows
+                .map((u) => `<tr>
+                  <td class="strong">${esc(u.username)}</td>
+                  <td>${esc(u.name || "—")}</td>
+                  <td><span class="role-chip ${u.role === "owner" ? "owner" : "member"}">${u.role === "owner" ? "Pemilik" : "Pengguna"}</span></td>
+                  <td class="num">${u.projects}</td>
+                  <td class="num">${u.role === "owner" || !u.maxProjects ? "Tanpa batas" : `${u.maxProjects}`}</td>
+                  <td class="num actions-cell">
+                    <button class="btn small" data-action="edit-user" data-id="${u.id}">Ubah</button>
+                    ${u.role === "owner" ? "" : `<button class="btn small danger" data-action="delete-user" data-id="${u.id}">Hapus</button>`}
+                  </td>
+                </tr>`)
+                .join("")
+            : `<tr><td colspan="6"><p class="empty">Belum ada pengguna lain.</p></td></tr>`}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <p class="ledger-foot"><span class="summary">Batas proyek 0 berarti tanpa batas. Akun pemilik selalu tanpa batas.</span></p>`;
+}
+
+function openUserModal(userId = null) {
+  const user = userId ? state.users.find((u) => u.id === Number(userId)) : null;
+  const isNew = !user;
+  const body = `
+    <div class="form-grid">
+      ${field(
+        "Username",
+        isNew
+          ? textInput("username", "", "Contoh: DPM", 'autocomplete="off" spellcheck="false"')
+          : `<input type="text" value="${esc(user.username)}" disabled>`,
+      )}
+      ${field("Nama tampilan", textInput("name", user?.name ?? "", "Contoh: PT. Contoh Jaya"))}
+      ${field(
+        isNew ? "Password" : "Password baru",
+        `<input type="password" name="password" id="f-password" autocomplete="new-password" placeholder="${isNew ? "min. 6 karakter" : "biarkan kosong bila tetap"}">`,
+      )}
+      ${field(
+        "Maksimal proyek (0 = tanpa batas)",
+        `<input type="number" name="maxProjects" id="f-max" min="0" step="1" value="${user ? Number(user.maxProjects) || 0 : 5}">`,
+      )}
+    </div>
+    <p class="modal-text">Batas proyek hanya membatasi jumlah proyek baru yang bisa dibuat akun ini; proyek yang sudah ada tidak berubah.</p>`;
+
+  showModal({
+    title: isNew ? "Pengguna baru" : `Ubah pengguna ${user.username}`,
+    subtitle: isNew ? "Akun ini hanya melihat proyek dan cashflow miliknya sendiri." : "",
+    submit: isNew ? "Buat pengguna" : "Simpan",
+    body,
+    onSubmit: async (element) => {
+      const data = new FormData(element);
+      const payload = {
+        name: data.get("name"),
+        maxProjects: Number(data.get("maxProjects")) || 0,
+      };
+      if (String(data.get("password") || "")) payload.password = data.get("password");
+
+      if (isNew) {
+        await api("/users", {
+          method: "POST",
+          body: { ...payload, username: data.get("username") },
+        });
+      } else {
+        await api(`/users/${user.id}`, { method: "PUT", body: payload });
+      }
+      await loadUsers();
+      render();
+      toast(isNew ? "Pengguna baru dibuat." : "Pengguna diperbarui.");
+    },
+  });
+}
+
 /* ------------------------------------------------------- cashflow perusahaan */
 
 function cashflowView() {
@@ -1237,6 +1364,7 @@ const VIEWS = {
   projects: projectsView,
   categories: categoriesView,
   cashflow: cashflowView,
+  users: usersView,
 };
 
 /* -------------------------------------------------------------------- modal */
@@ -1685,7 +1813,8 @@ function render() {
     link.classList.toggle("active", link.dataset.route === ui.view);
   });
   document.getElementById("stat-count").textContent = num(db.transactions.length);
-  document.getElementById("stat-projects").textContent = `${db.projects.length} proyek`;
+  const limit = me && me.role !== "owner" && Number(me.maxProjects) > 0 ? ` / ${me.maxProjects}` : "";
+  document.getElementById("stat-projects").textContent = `${db.projects.length}${limit} proyek`;
   initCashflowCarousel();
 }
 
@@ -1707,6 +1836,38 @@ async function handleAction(action, element) {
   const id = element.dataset.id ? Number(element.dataset.id) : null;
 
   switch (action) {
+    case "logout":
+      await api("/logout", { method: "POST" }).catch(() => {});
+      location.replace("/login");
+      return;
+
+    case "new-user":
+      return openUserModal();
+
+    case "edit-user":
+      if (!id) return toast("Pilih satu pengguna terlebih dahulu.", "error");
+      return openUserModal(id);
+
+    case "delete-user": {
+      if (!id) return toast("Pilih satu pengguna terlebih dahulu.", "error");
+      const user = state.users.find((u) => u.id === id);
+      if (!user) return;
+      const yes = await askConfirm({
+        title: "Hapus pengguna",
+        message: `Hapus akun "${user.username}"? Proyek dan cashflow miliknya harus dihapus lebih dahulu.`,
+      });
+      if (!yes) return;
+      try {
+        await api(`/users/${id}`, { method: "DELETE" });
+        await loadUsers();
+        render();
+        toast("Pengguna dihapus.");
+      } catch (err) {
+        toast(err.message, "error");
+      }
+      return;
+    }
+
     case "open-project":
       if (!id) return toast("Pilih satu proyek terlebih dahulu.", "error");
       location.hash = `#/project/${id}`;
@@ -2025,7 +2186,9 @@ function initMobileNav() {
 function routeFromHash(autoOpenGroups = false) {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const name = parts[0] || "overview";
-  ui.view = Object.hasOwn(VIEWS, name) ? name : "overview";
+  /* Layar Pengguna hanya untuk pemilik akun. */
+  const allowed = name === "users" && me?.role !== "owner";
+  ui.view = !allowed && Object.hasOwn(VIEWS, name) ? name : "overview";
 
   if (ui.view === "project") {
     const id = Number(parts[1]);
@@ -2042,12 +2205,28 @@ function routeFromHash(autoOpenGroups = false) {
   /* Saat pindah halaman, jangan biarkan halaman proyek aktif tersembunyi di balik
      menu tergulung. Pemuatan ulang tetap memakai pilihan pengguna. */
   if (autoOpenGroups && PROJECT_VIEWS.has(ui.view)) setProjectNav(true);
+  if (ui.view === "users" && me?.role === "owner") {
+    loadUsers()
+      .then(render)
+      .catch((err) => toast(err.message, "error"));
+  }
   render();
 }
 
 async function boot() {
   try {
+    applyAccount(await api("/me"));
+  } catch (err) {
+    /* api() sudah mengalihkan ke /login bila sesi tidak sah. */
+    document.getElementById("view").innerHTML = `<div class="empty-state">
+      <strong>Perlu masuk</strong>
+      <span>${esc(err.message)}</span>
+    </div>`;
+    return;
+  }
+  try {
     db = await api("/data");
+    if (db.account) applyAccount(db.account);
   } catch (err) {
     document.getElementById("view").innerHTML = `<div class="empty-state">
       <strong>Tidak bisa memuat data</strong>
@@ -2061,6 +2240,7 @@ async function boot() {
   window.addEventListener("hashchange", () => routeFromHash(true));
   if (!location.hash) location.replace("#/overview");
   routeFromHash();
+  if (me?.role === "owner") loadUsers().catch(() => {});
 }
 
 boot();

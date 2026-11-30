@@ -27,18 +27,35 @@ import {
   createCategory,
   createProject,
   createTransaction,
+  createUser,
+  currentAccount,
   deleteCashflow,
   deleteCategory,
   deleteProject,
   deleteTransaction,
+  deleteUser,
+  findUser,
+  isOwner,
+  listUsers,
   openStore,
   readAll,
+  sessionSecret,
   storageInfo,
   updateCashflow,
   updateCategory,
   updateProject,
   updateTransaction,
+  updateUser,
+  userById,
 } from "./lib/store.mjs";
+import {
+  SESSION_COOKIE,
+  clearSessionCookie,
+  parseCookies,
+  readSession,
+  sessionCookie,
+  signSession,
+} from "./lib/auth.mjs";
 import { reportXlsx } from "./lib/xlsx.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -67,14 +84,34 @@ const MIME = {
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-function sendJson(res, status, payload) {
+function sendJson(res, status, payload, extraHeaders = {}) {
   const body = Buffer.from(JSON.stringify(payload), "utf8");
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": body.length,
     "Cache-Control": "no-store",
+    ...extraHeaders,
   });
   res.end(body);
+}
+
+function redirect(res, location) {
+  res.writeHead(302, { Location: location, "Cache-Control": "no-store" });
+  res.end();
+}
+
+function isHttps(req) {
+  const proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+  return proto === "https" || Boolean(req.socket && req.socket.encrypted);
+}
+
+/** Pengguna dari cookie sesi bertanda tangan, atau null bila belum masuk. */
+async function currentActor(req) {
+  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  if (!token) return null;
+  await openStore();
+  const id = readSession(token, sessionSecret());
+  return id ? userById(id) : null;
 }
 
 function sendError(res, error) {
@@ -117,10 +154,53 @@ async function handleApi(req, res, url) {
   const parts = url.pathname.split("/").filter(Boolean); // ["api", ...]
   const [, resource, id] = parts;
   const method = req.method || "GET";
+  const secure = isHttps(req);
 
   if (resource === "health") {
     const storage = storageInfo();
     return sendJson(res, 200, { ok: true, data: storage.target, storage: storage.mode });
+  }
+
+  if (resource === "login") {
+    if (method !== "POST") throw new HttpError(405, "Gunakan POST untuk masuk.");
+    const body = await readJson(req);
+    await openStore();
+    const user = findUser(body.username, body.password);
+    if (!user) {
+      // Jeda kecil memperlambat tebakan password beruntun.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      throw new HttpError(401, "Username atau password salah.");
+    }
+    const token = signSession(user.id, sessionSecret());
+    return sendJson(
+      res,
+      200,
+      { ok: true, user: currentAccount(user) },
+      { "Set-Cookie": sessionCookie(token, { secure }) },
+    );
+  }
+
+  if (resource === "logout") {
+    return sendJson(res, 200, { ok: true }, { "Set-Cookie": clearSessionCookie({ secure }) });
+  }
+
+  // Semua endpoint di bawah ini wajib punya sesi yang sah.
+  const actor = await currentActor(req);
+  if (!actor) throw new HttpError(401, "Sesi Anda berakhir. Silakan masuk kembali.");
+
+  if (resource === "me") {
+    return sendJson(res, 200, currentAccount(actor));
+  }
+
+  if (resource === "users") {
+    if (!isOwner(actor)) {
+      throw new HttpError(403, "Hanya pemilik akun yang bisa mengelola pengguna.");
+    }
+    if (!id && method === "GET") return sendJson(res, 200, listUsers());
+    if (!id && method === "POST") return sendJson(res, 201, await createUser(await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateUser(id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteUser(id));
+    throw new HttpError(405, "Metode tidak didukung untuk pengguna.");
   }
 
   if (resource === "meta") {
@@ -137,13 +217,13 @@ async function handleApi(req, res, url) {
   await openStore();
 
   if (resource === "data" && method === "GET") {
-    return sendJson(res, 200, readAll());
+    return sendJson(res, 200, readAll(actor));
   }
 
   if (resource === "projects") {
-    if (!id && method === "POST") return sendJson(res, 201, await createProject(await readJson(req)));
-    if (id && method === "PUT") return sendJson(res, 200, await updateProject(id, await readJson(req)));
-    if (id && method === "DELETE") return sendJson(res, 200, await deleteProject(id));
+    if (!id && method === "POST") return sendJson(res, 201, await createProject(actor, await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateProject(actor, id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteProject(actor, id));
     throw new HttpError(405, "Metode tidak didukung untuk proyek.");
   }
 
@@ -155,17 +235,17 @@ async function handleApi(req, res, url) {
   }
 
   if (resource === "transactions") {
-    if (!id && method === "POST") return sendJson(res, 201, await createTransaction(await readJson(req)));
-    if (id && method === "PUT") return sendJson(res, 200, await updateTransaction(id, await readJson(req)));
-    if (id && method === "DELETE") return sendJson(res, 200, await deleteTransaction(id));
+    if (!id && method === "POST") return sendJson(res, 201, await createTransaction(actor, await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateTransaction(actor, id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteTransaction(actor, id));
     throw new HttpError(405, "Metode tidak didukung untuk transaksi.");
   }
 
   if (resource === "cashflow") {
-    if (!id && method === "GET") return sendJson(res, 200, readAll().cashflow);
-    if (!id && method === "POST") return sendJson(res, 201, await createCashflow(await readJson(req)));
-    if (id && method === "PUT") return sendJson(res, 200, await updateCashflow(id, await readJson(req)));
-    if (id && method === "DELETE") return sendJson(res, 200, await deleteCashflow(id));
+    if (!id && method === "GET") return sendJson(res, 200, readAll(actor).cashflow);
+    if (!id && method === "POST") return sendJson(res, 201, await createCashflow(actor, await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateCashflow(actor, id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteCashflow(actor, id));
     throw new HttpError(405, "Metode tidak didukung untuk cashflow.");
   }
 
@@ -203,9 +283,30 @@ function safeJoin(root, requestPath) {
   return target;
 }
 
-async function serveStatic(req, res, url) {
+function sendFile(req, res, filePath) {
+  const stats = statSync(filePath);
+  const type = MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream";
+  res.writeHead(200, {
+    "Content-Type": type,
+    "Content-Length": stats.size,
+    /* Aplikasi lokal: jangan simpan cache agar HTML, CSS, dan JS selalu seversi. */
+    "Cache-Control": "no-store",
+  });
+  if (req.method === "HEAD") return res.end();
+  createReadStream(filePath).pipe(res);
+}
+
+async function serveStatic(req, res, url, actor) {
   if (req.method !== "GET" && req.method !== "HEAD") {
     throw new HttpError(405, "Metode tidak didukung.");
+  }
+
+  if (url.pathname === "/login" || url.pathname === "/login.html") {
+    if (actor) return redirect(res, "/");
+    return sendFile(req, res, path.join(PUBLIC_DIR, "login.html"));
+  }
+  if ((url.pathname === "/" || url.pathname === "/index.html") && !actor) {
+    return redirect(res, "/login");
   }
 
   let filePath = safeJoin(PUBLIC_DIR, url.pathname);
@@ -221,16 +322,7 @@ async function serveStatic(req, res, url) {
   }
   if (!existsSync(filePath)) throw new HttpError(404, "Berkas tidak ditemukan.");
 
-  const stats = statSync(filePath);
-  const type = MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream";
-  res.writeHead(200, {
-    "Content-Type": type,
-    "Content-Length": stats.size,
-    /* Aplikasi lokal: jangan simpan cache agar HTML, CSS, dan JS selalu seversi. */
-    "Cache-Control": "no-store",
-  });
-  if (req.method === "HEAD") return res.end();
-  createReadStream(filePath).pipe(res);
+  sendFile(req, res, filePath);
 }
 
 const server = createServer(async (req, res) => {
@@ -239,7 +331,14 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
       await handleApi(req, res, url);
     } else {
-      await serveStatic(req, res, url);
+      /* Halaman tetap bisa dilayani walau penyimpanan sedang bermasalah. */
+      let actor = null;
+      try {
+        actor = await currentActor(req);
+      } catch (error) {
+        console.error("[lamankeungan] Sesi tidak bisa dibaca:", error.message);
+      }
+      await serveStatic(req, res, url, actor);
     }
   } catch (error) {
     if (res.headersSent) {

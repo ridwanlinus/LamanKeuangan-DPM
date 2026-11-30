@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18213F">
+  <title>Masuk — LamanKeuangan ERP</title>
+  <link rel="icon" href="/assets/icon.png">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="auth-body">
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <div class="auth-brand">
+        <img src="/assets/logo.png" alt="LamanKeuangan">
+        <span>
+          <strong>LamanKeuangan</strong>
+          <small>Finance ERP</small>
+        </span>
+      </div>
+
+      <h1>Masuk ke akun Anda</h1>
+      <p class="auth-sub">Gunakan username dan password dari pemilik akun.</p>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <p class="form-error" id="login-error" hidden></p>
+        <button class="btn primary wide" type="submit" id="login-submit">Masuk</button>
+      </form>
+
+      <p class="auth-foot">LamanKeuangan ERP</p>
+    </section>
+  </main>
+
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

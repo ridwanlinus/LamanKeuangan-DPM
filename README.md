@@ -41,6 +41,33 @@ membuka peramban sendiri bila dijalankan dari sesi desktop.
 5. Alamat `http://0.0.0.0:8090` tidak bisa dibuka; itu hanya alamat dengaran.
    Gunakan `localhost`.
 
+## Akun, login, dan batas proyek
+
+Versi web berjalan sebagai layanan berlangganan: setiap pengguna masuk dengan
+username dan password, dan hanya melihat proyek serta cashflow miliknya sendiri.
+
+- Halaman masuk: `/login`. Halaman lain dialihkan ke sana selama belum masuk,
+  dan semua endpoint API (kecuali `/api/login`, `/api/logout`, `/api/health`)
+  menolak permintaan tanpa sesi.
+- Akun bawaan dibuat otomatis saat penyimpanan belum punya pengguna:
+
+  | Username | Password | Peran | Batas proyek |
+  | --- | --- | --- | --- |
+  | `Ridwan` | `Muhammadd1` | pemilik | tanpa batas |
+  | `DPM` | `Password123` | pengguna | 5 |
+
+- Proyek dan cashflow yang sudah ada menjadi milik akun `DPM`, sehingga
+  pekerjaan DPM tetap utuh saat login diaktifkan.
+- Menu **Pengguna** hanya muncul untuk pemilik: membuat akun, mengganti
+  password, dan mengatur maksimal proyek (0 = tanpa batas). Akun pemilik selalu
+  tanpa batas.
+- Batas proyek diperiksa saat membuat proyek baru; proyek yang sudah ada tidak
+  terhapus dan data tidak berubah saat batas diturunkan.
+- Password disimpan sebagai hash scrypt, sesi berupa cookie `HttpOnly` bertanda
+  tangan HMAC (7 hari), jadi tidak perlu penyimpanan sesi di server.
+- Kategori biaya masih berupa master bersama untuk semua akun.
+- Aplikasi desktop tidak memakai login dan tetap menyimpan data di SQLite.
+
 ## Deploy ke Vercel
 
 Vercel menjalankan aplikasi sebagai serverless function: folder aplikasi
@@ -147,7 +174,18 @@ PUT    /api/cashflow/:id        ubah transaksi cashflow
 DELETE /api/cashflow/:id        hapus transaksi cashflow
 POST   /api/export              hasilkan laporan Excel (menerima isi tabel)
 GET    /api/health              status server, lokasi data, mode penyimpanan (file/supabase)
+POST   /api/login               masuk, menyetel cookie sesi
+POST   /api/logout              keluar, menghapus cookie sesi
+GET    /api/me                  akun yang sedang masuk beserta batas proyek
+GET    /api/users               daftar pengguna (pemilik saja)
+POST   /api/users               buat pengguna (pemilik saja)
+PUT    /api/users/:id           ubah nama, password, atau batas proyek (pemilik saja)
+DELETE /api/users/:id           hapus pengguna (pemilik saja)
 ```
+
+Selain endpoint masuk dan status server, semua permintaan harus membawa cookie
+sesi; tanpa itu jawabannya `401`. Permintaan ke data pengguna lain dijawab
+`404` agar keberadaan datanya tidak terbocorkan.
 
 Kesalahan dikembalikan sebagai `{"error": "pesan"}` dengan status 4xx/5xx.
 

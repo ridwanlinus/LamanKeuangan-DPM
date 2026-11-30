@@ -15,7 +15,7 @@
         <span class="brand-logo"><img src="/assets/logo.png" alt="Logo DPM"></span>
         <span class="brand-text">
           <strong>LamanKeuangan</strong>
-          <small>DPM · FINANCE ERP</small>
+          <small id="brand-sub">FINANCE ERP</small>
         </span>
         <button type="button" class="nav-burger" id="nav-burger" aria-label="Buka menu" aria-expanded="false" aria-controls="main-nav">
           <span></span><span></span><span></span>
@@ -38,7 +38,8 @@
         </div>
 
         <span class="nav-section spaced">MODUL PERUSAHAAN</span>
-        <a href="#/cashflow" data-route="cashflow" title="Cash in dan cash out internal PT. Diande Putra Mandiri">Cashflow Perusahaan</a>
+        <a href="#/cashflow" data-route="cashflow" title="Cash in dan cash out internal perusahaan">Cashflow Perusahaan</a>
+        <a href="#/users" data-route="users" id="nav-users" hidden title="Kelola akun dan batas proyek">Pengguna</a>
       </nav>
 
       <div class="side-stats">
@@ -47,8 +48,16 @@
         <small id="stat-projects">0 proyek</small>
       </div>
 
+      <div class="side-user" id="side-user" hidden>
+        <div class="side-user-info">
+          <strong id="user-name">—</strong>
+          <small id="user-role">—</small>
+        </div>
+        <button type="button" class="btn small" data-action="logout">Keluar</button>
+      </div>
+
       <div class="side-foot">
-        <span>PT. Diande Putra Mandiri</span>
+        <span id="foot-company">LamanKeuangan</span>
         <span>Data tersimpan di server</span>
       </div>
     </aside>
