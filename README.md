@@ -53,13 +53,23 @@ SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_SECRET_KEY=...        # atau SUPABASE_SERVICE_ROLE_KEY (kunci lama)
 ```
 
-Langkah:
+Project `lamkeu.dpm` (`https://lamkeudpm.vercel.app`) **tidak** terhubung ke
+GitHub, jadi `git push` tidak memicu deploy. Deploy dari folder `web/`:
+
+```bash
+cd ~/Desktop/DPM/LamanKeuangan/web
+vercel link --project lamkeu.dpm     # sekali saja, membuat .vercel/ (diabaikan Git)
+vercel deploy --prod
+```
+
+Langkah penyiapan penyimpanan:
 
 1. Pasang integrasi **Supabase** pada project Vercel (Marketplace → Supabase),
    lalu hubungkan ke project ini. Vercel menyetel variabel di atas otomatis.
 2. **Redeploy** project agar variabel terbaca.
 3. Buka `https://<domain>/api/health`; jawaban `"storage":"supabase"` berarti
-   data tersimpan permanen.
+data tersimpan permanen. Bucket `lamankeungan` dan objek datanya dibuat
+   sendiri oleh server pada permintaan pertama.
 
 Bucket privat `lamankeungan` beserta objek `lamankeungan.json` dibuat sendiri
 oleh server pada penyimpanan pertama — tidak ada tabel atau SQL yang perlu
