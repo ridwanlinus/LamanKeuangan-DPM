@@ -87,7 +87,7 @@ const slug = (value) => String(value || "").replace(/[^a-zA-Z0-9]+/g, "-").repla
 
 /* --------------------------------------------------------------------- data */
 
-let db = { projects: [], categories: [], transactions: [], cashflow: [] };
+let db = { projects: [], categories: [], transactions: [], cashflow: [], assets: [] };
 /* Akun yang sedang masuk, dari GET /api/me. */
 let me = null;
 const state = { users: [] };
@@ -100,6 +100,7 @@ const ui = {
   projectSelected: null,
   categorySelected: null,
   cashflow: { kind: "", period: "all", search: "", selected: null, chart: 0 },
+  assets: { category: "", status: "", search: "", selected: null },
 };
 
 async function api(path, { method = "GET", body } = {}) {
@@ -425,6 +426,168 @@ function cashflowSummaryText() {
   const masuk = rows.filter((row) => row.kind === "masuk").reduce((sum, row) => sum + row.amount, 0);
   const keluar = rows.filter((row) => row.kind === "keluar").reduce((sum, row) => sum + row.amount, 0);
   return `${rows.length} transaksi · Cash in ${rp(masuk)} · Cash out ${rp(keluar)} · Saldo ${rp(masuk - keluar)} (${periodLabel(ui.cashflow.period)})`;
+}
+
+/* ----------------------------------------------------------- aset perusahaan */
+
+const ASSET_CATEGORIES = [
+  "Tanah & bangunan",
+  "Kendaraan",
+  "Peralatan & mesin",
+  "Inventaris kantor",
+  "Komputer & elektronik",
+  "Lainnya",
+];
+
+const ASSET_STATUSES = ["Aktif", "Rusak", "Dijual", "Dilepas"];
+
+function assetStatusChip(status) {
+  const tone = { Aktif: "green", Rusak: "amber", Dijual: "gray", Dilepas: "red" }[status] ?? "";
+  return `<span class="chip ${tone}">${esc(status || "Aktif")}</span>`;
+}
+
+/** Umur aset dalam bulan penuh sejak tanggal perolehan. */
+function assetAge(row) {
+  const start = parseIso(row?.acquired_date);
+  if (!start) return 0;
+  const now = new Date();
+  let months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  if (now.getDate() < start.getDate()) months -= 1;
+  return Math.max(0, months);
+}
+
+/** Garis lurus: penyusutan per bulan = nilai perolehan ÷ umur ekonomis (bulan). */
+function assetValues(row) {
+  const cost = Number(row?.cost) || 0;
+  const life = Number(row?.life_months) || 0;
+  const age = assetAge(row);
+  const monthly = life > 0 ? cost / life : 0;
+  const accumulated = Math.min(cost, monthly * age);
+  return { cost, life, age, monthly, accumulated, book: cost - accumulated };
+}
+
+function assetRows() {
+  const needle = String(ui.assets.search || "").trim().toLowerCase();
+  return [...(db.assets || [])]
+    .filter((row) => {
+      if (ui.assets.category && row.category !== ui.assets.category) return false;
+      if (ui.assets.status && row.status !== ui.assets.status) return false;
+      if (!needle) return true;
+      return [row.code, row.name, row.category, row.location, row.note]
+        .some((value) => String(value || "").toLowerCase().includes(needle));
+    })
+    .sort((a, b) => {
+      const left = a.acquired_date || "";
+      const right = b.acquired_date || "";
+      return left === right ? a.name.localeCompare(b.name, "id") : left < right ? 1 : -1;
+    });
+}
+
+function assetTotals(rows = db.assets || []) {
+  return rows.reduce(
+    (sum, row) => {
+      const values = assetValues(row);
+      sum.cost += values.cost;
+      sum.accumulated += values.accumulated;
+      sum.book += values.book;
+      sum.monthly += values.monthly;
+      if ((row.status || "Aktif") === "Aktif") sum.active += 1;
+      return sum;
+    },
+    { cost: 0, accumulated: 0, book: 0, monthly: 0, active: 0 },
+  );
+}
+
+function assetRowsHtml() {
+  const rows = assetRows();
+  if (!rows.length) {
+    return `<tr><td colspan="9"><p class="empty">Belum ada aset yang cocok. Catat aset perusahaan lewat tombol + Aset.</p></td></tr>`;
+  }
+  return rows
+    .map((row) => {
+      const values = assetValues(row);
+      return `<tr class="clickable${ui.assets.selected === row.id ? " selected" : ""}" data-action="select-asset" data-id="${row.id}">
+        <td>${esc(row.code || "—")}</td>
+        <td class="strong">${esc(row.name)}</td>
+        <td>${esc(row.category || "Lainnya")}</td>
+        <td>${fmtDate(row.acquired_date)}</td>
+        <td class="num">${rp(values.cost)}</td>
+        <td class="num">${values.life ? `${values.life} bln` : "—"}</td>
+        <td class="num">${values.monthly ? rp(values.monthly) : "—"}</td>
+        <td class="num">${rp(values.book)}</td>
+        <td>${assetStatusChip(row.status)}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+function assetSummaryText() {
+  const rows = assetRows();
+  const totals = assetTotals(rows);
+  return `${rows.length} aset · Perolehan ${rp(totals.cost)} · Penyusutan ${rp(totals.accumulated)} · Nilai buku ${rp(totals.book)}`;
+}
+
+function renderAssetsRows() {
+  const body = document.getElementById("asset-body");
+  if (!body) return render();
+  body.innerHTML = assetRowsHtml();
+  const summary = document.getElementById("asset-summary");
+  if (summary) summary.textContent = assetSummaryText();
+}
+
+function assetsView() {
+  const totals = assetTotals(db.assets || []);
+  const depreciable = totals.monthly ? `${rp(totals.monthly)} per bulan` : "Belum ada aset yang disusutkan";
+
+  return `
+  <header class="page-head">
+    <div>
+      <h1>Aset Perusahaan</h1>
+      <p>Aset tetap PT. Diande Putra Mandiri beserta nilai buku dan penyusutan garis lurus</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn primary" data-action="new-asset">+ Aset</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    ${kpi("Aset aktif", totals.active, `${(db.assets || []).length} aset tercatat`)}
+    ${kpi("Nilai perolehan", rp(totals.cost), "Harga beli seluruh aset")}
+    ${kpi("Akumulasi penyusutan", rp(totals.accumulated), depreciable)}
+    ${kpi("Nilai buku", rp(totals.book), "Nilai perolehan − penyusutan")}
+  </section>
+
+  <article class="card">
+    <div class="filters">
+      <select data-action="asset-category" aria-label="Filter kategori aset">
+        <option value="">Semua kategori</option>
+        ${ASSET_CATEGORIES.map((name) => `<option value="${esc(name)}"${ui.assets.category === name ? " selected" : ""}>${esc(name)}</option>`).join("")}
+      </select>
+      <select data-action="asset-status" aria-label="Filter status aset">
+        <option value="">Semua status</option>
+        ${ASSET_STATUSES.map((name) => `<option value="${esc(name)}"${ui.assets.status === name ? " selected" : ""}>${esc(name)}</option>`).join("")}
+      </select>
+      <input class="search" id="asset-search" type="search" placeholder="Cari kode, nama, lokasi, atau keterangan…" value="${esc(ui.assets.search)}">
+      <button class="btn" data-action="asset-reset">Reset</button>
+    </div>
+  </article>
+
+  <article class="card" style="padding-top:10px">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Kode</th><th>Aset</th><th>Kategori</th><th>Perolehan</th><th class="num">Nilai perolehan</th><th class="num">Umur</th><th class="num">Susut/bulan</th><th class="num">Nilai buku</th><th>Status</th></tr></thead>
+        <tbody id="asset-body">${assetRowsHtml()}</tbody>
+      </table>
+    </div>
+  </article>
+
+  <div class="ledger-foot">
+    <span class="summary" id="asset-summary">${assetSummaryText()}</span>
+    <div class="actions">
+      <button class="btn" data-action="asset-edit-selected">Ubah</button>
+      <button class="btn danger" data-action="asset-delete-selected">Hapus</button>
+    </div>
+  </div>`;
 }
 
 /* ---------------------------------------------------------------- komponen */
@@ -1450,6 +1613,7 @@ const VIEWS = {
   projects: projectsView,
   categories: categoriesView,
   cashflow: cashflowView,
+  assets: assetsView,
   users: usersView,
 };
 
@@ -1752,6 +1916,75 @@ function openCashflowModal(cashflowId = null) {
       }
       await reload();
       toast(row ? "Transaksi cashflow diperbarui." : `Transaksi ${cashflowKindLabel(payload.kind)} ${rp(payload.amount)} disimpan.`);
+    },
+  });
+}
+
+function openAssetModal(assetId = null) {
+  const row = assetId ? (db.assets || []).find((item) => item.id === Number(assetId)) : null;
+  const categories = [
+    ...new Set([
+      ...ASSET_CATEGORIES,
+      ...(db.assets || []).map((item) => item.category).filter(Boolean),
+    ]),
+  ];
+
+  const body = `
+    <div class="form-grid">
+      <div class="field-row">
+        ${field("Kode aset", textInput("code", row?.code ?? "", "Opsional — mis. KND-01"))}
+        ${field("Nama aset", textInput("name", row?.name ?? "", "Contoh: Mobil operasional"))}
+      </div>
+      <div class="field-row">
+        ${field(
+          "Kategori",
+          `<input type="text" name="category" id="f-category" list="asset-categories" value="${esc(row?.category ?? "")}" placeholder="Contoh: Kendaraan">
+          <datalist id="asset-categories">${categories.map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist>`,
+        )}
+        ${field("Lokasi", textInput("location", row?.location ?? "", "Opsional — mis. Kantor pusat"))}
+      </div>
+      <div class="field-row">
+        ${field("Tanggal perolehan", `<input type="date" name="acquired_date" id="f-acquired_date" value="${row?.acquired_date ?? todayIso()}">`)}
+        ${field("Status", `<select name="status" id="f-status">${ASSET_STATUSES.map((name) => `<option value="${name}"${(row?.status ?? "Aktif") === name ? " selected" : ""}>${name}</option>`).join("")}</select>`)}
+      </div>
+      <div class="field-row">
+        ${field("Nilai perolehan", `<input type="text" name="cost" id="f-cost" data-money inputmode="numeric" value="${row ? num(row.cost) : ""}" placeholder="0">`)}
+        ${field("Umur ekonomis (bulan)", `<input type="number" name="life_months" id="f-life_months" min="0" max="600" step="1" value="${row?.life_months ?? 60}">`)}
+      </div>
+      ${field("Keterangan", textInput("note", row?.note ?? "", "Opsional — nomor faktur, kondisi, dsb."))}
+    </div>`;
+
+  showModal({
+    title: row ? "Ubah aset perusahaan" : "Aset perusahaan baru",
+    subtitle:
+      "Penyusutan memakai garis lurus: nilai perolehan ÷ umur ekonomis (bulan). Isi 0 bulan untuk aset yang tidak disusutkan, seperti tanah.",
+    body,
+    onSubmit: async (element) => {
+      const data = new FormData(element);
+      const payload = {
+        code: data.get("code"),
+        name: data.get("name"),
+        category: data.get("category"),
+        location: data.get("location"),
+        acquired_date: data.get("acquired_date"),
+        status: data.get("status"),
+        cost: money(data.get("cost")),
+        life_months: Number(data.get("life_months") || 0),
+        note: data.get("note"),
+      };
+      if (!String(payload.name || "").trim()) throw new Error("Nama aset wajib diisi.");
+      if (!payload.acquired_date) throw new Error("Tanggal perolehan wajib diisi.");
+      if (payload.cost <= 0) throw new Error("Nilai perolehan harus lebih besar dari nol.");
+      if (!Number.isInteger(payload.life_months) || payload.life_months < 0) {
+        throw new Error("Umur ekonomis harus 0 bulan atau lebih.");
+      }
+      if (row) {
+        await api(`/assets/${row.id}`, { method: "PUT", body: payload });
+      } else {
+        await api("/assets", { method: "POST", body: payload });
+      }
+      await reload();
+      toast(row ? "Aset diperbarui." : `Aset ${payload.name} disimpan.`);
     },
   });
 }
@@ -2181,6 +2414,47 @@ async function handleAction(action, element) {
     case "export-cashflow":
       return exportCashflow();
 
+    case "new-asset":
+      return openAssetModal();
+
+    case "select-asset":
+      ui.assets.selected = id;
+      document.querySelectorAll("#asset-body tr").forEach((row) => {
+        row.classList.toggle("selected", Number(row.dataset.id) === id);
+      });
+      return undefined;
+
+    case "asset-edit-selected": {
+      const assetId = ui.assets.selected;
+      if (!assetId) return toast("Pilih satu aset terlebih dahulu.", "error");
+      return openAssetModal(assetId);
+    }
+
+    case "asset-delete-selected": {
+      const assetId = ui.assets.selected;
+      if (!assetId) return toast("Pilih satu aset terlebih dahulu.", "error");
+      const asset = (db.assets || []).find((item) => item.id === assetId);
+      if (!asset) return undefined;
+      const yes = await askConfirm({
+        title: "Hapus aset",
+        message: `Hapus aset "${asset.name}"? Catatan nilainya ikut hilang.`,
+      });
+      if (!yes) return undefined;
+      try {
+        await api(`/assets/${assetId}`, { method: "DELETE" });
+        ui.assets.selected = null;
+        await reload();
+        toast("Aset dihapus.");
+      } catch (err) {
+        toast(err.message, "error");
+      }
+      return undefined;
+    }
+
+    case "asset-reset":
+      Object.assign(ui.assets, { category: "", status: "", search: "", selected: null });
+      return render();
+
     default:
       return undefined;
   }
@@ -2241,6 +2515,16 @@ document.addEventListener("change", (event) => {
     ui.cashflow.selected = null;
     return render();
   }
+  if (action === "asset-category") {
+    ui.assets.category = element.value;
+    ui.assets.selected = null;
+    return renderAssetsRows();
+  }
+  if (action === "asset-status") {
+    ui.assets.status = element.value;
+    ui.assets.selected = null;
+    return renderAssetsRows();
+  }
 });
 
 document.addEventListener("input", (event) => {
@@ -2257,6 +2541,10 @@ document.addEventListener("input", (event) => {
   if (element.id === "cashflow-search") {
     ui.cashflow.search = element.value;
     renderCashflowRows();
+  }
+  if (element.id === "asset-search") {
+    ui.assets.search = element.value;
+    renderAssetsRows();
   }
 });
 
@@ -2340,6 +2628,9 @@ function routeFromHash(autoOpenGroups = false) {
   }
   if (ui.view === "cashflow") {
     ui.cashflow.selected = null;
+  }
+  if (ui.view === "assets") {
+    ui.assets.selected = null;
   }
   /* Saat pindah halaman, jangan biarkan halaman proyek aktif tersembunyi di balik
      menu tergulung. Pemuatan ulang tetap memakai pilihan pengguna. */

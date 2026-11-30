@@ -88,6 +88,12 @@ username dan password, dan hanya melihat proyek serta cashflow miliknya sendiri.
   foto* di halaman Pengguna (gambar diperkecil ke 256 × 256 JPEG di peramban).
   Akun `DPM` memakai logo DPM (`/assets/logo-dpm.png`) sebagai foto awal.
   Akun Google memakai foto profil Google-nya bila tersedia.
+- **Aset perusahaan**: menu *Aset Perusahaan* mencatat aset tetap milik akun
+  (kode, nama, kategori, lokasi, tanggal dan nilai perolehan, umur ekonomis
+  dalam bulan, status, keterangan). Penyusutan dan nilai buku dihitung dengan
+  metode garis lurus — nilai perolehan ÷ umur ekonomis — dan isi umur 0 bulan
+  untuk aset yang tidak disusutkan seperti tanah. Aset terpisah dari kas proyek
+  dan hanya terlihat oleh akun pemiliknya.
 - Logo aplikasi memakai logo **LamanDigital** (`/assets/logo-lamandigital.png`);
   logo DPM lama disimpan sebagai `logo-dpm.png` untuk foto profil DPM.
 - Batas proyek diperiksa saat membuat proyek baru; proyek yang sudah ada tidak
@@ -205,7 +211,8 @@ folder data permanen.
 ## Fitur
 
 Navigasi dibagi menjadi dua modul: **Proyek** (semua layar proyek) dan
-**Perusahaan** (arus kas internal PT DPM, terpisah dari kas proyek).
+**Perusahaan** (arus kas internal dan aset tetap PT DPM, terpisah dari kas
+proyek).
 
 | Layar | Isi |
 | --- | --- |
@@ -215,6 +222,7 @@ Navigasi dibagi menjadi dua modul: **Proyek** (semua layar proyek) dan
 | **Master Proyek** | CRUD proyek: kode, nama, klien, lokasi, anggaran, periode, status, catatan |
 | **Kategori** | CRUD kategori dengan kelompok arus kas, jenis, warna, pemakaian, dan total |
 | **Cashflow Perusahaan** | Modul terpisah untuk cash in & cash out internal PT DPM: KPI saldo kas perusahaan, arus kas bulanan, komposisi cash out per kategori, filter jenis/periode/pencarian, CRUD, ekspor |
+| **Aset Perusahaan** | Daftar aset tetap dengan nilai perolehan, umur ekonomis, penyusutan garis lurus per bulan, akumulasi penyusutan, dan nilai buku; filter kategori/status/pencarian, CRUD |
 
 **Ekspor Excel** di setiap layar menghasilkan berkas `.xlsx` asli dengan kop
 PT. Diande Putra Mandiri, judul laporan, tabel berwarna, filter otomatis,
@@ -241,6 +249,9 @@ GET    /api/cashflow            transaksi cashflow perusahaan
 POST   /api/cashflow            buat transaksi cashflow (kind: masuk/keluar)
 PUT    /api/cashflow/:id        ubah transaksi cashflow
 DELETE /api/cashflow/:id        hapus transaksi cashflow
+POST   /api/assets              buat aset perusahaan
+PUT    /api/assets/:id          ubah aset perusahaan
+DELETE /api/assets/:id          hapus aset perusahaan
 POST   /api/export              hasilkan laporan Excel (menerima isi tabel)
 GET    /api/health              status server, lokasi data, mode penyimpanan (file/supabase)
 POST   /api/register            pendaftaran pengunjung (status menunggu)

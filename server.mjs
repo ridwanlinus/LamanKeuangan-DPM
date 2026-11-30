@@ -22,14 +22,18 @@ import {
   GROUPS,
   KINDS,
   STATUSES,
+  ASSET_CATEGORIES,
+  ASSET_STATUSES,
   CASHFLOW_CATEGORIES,
   CASHFLOW_KINDS,
+  createAsset,
   createCashflow,
   createCategory,
   createProject,
   createTransaction,
   createUser,
   currentAccount,
+  deleteAsset,
   deleteCashflow,
   deleteCategory,
   deleteProject,
@@ -45,6 +49,7 @@ import {
   sessionSecret,
   signupWithGoogle,
   storageInfo,
+  updateAsset,
   updateCashflow,
   updateCategory,
   updateProject,
@@ -366,6 +371,8 @@ async function handleApi(req, res, url) {
       statuses: STATUSES,
       cashflowKinds: CASHFLOW_KINDS,
       cashflowCategories: CASHFLOW_CATEGORIES,
+      assetCategories: ASSET_CATEGORIES,
+      assetStatuses: ASSET_STATUSES,
     });
   }
 
@@ -403,6 +410,13 @@ async function handleApi(req, res, url) {
     if (id && method === "PUT") return sendJson(res, 200, await updateCashflow(actor, id, await readJson(req)));
     if (id && method === "DELETE") return sendJson(res, 200, await deleteCashflow(actor, id));
     throw new HttpError(405, "Metode tidak didukung untuk cashflow.");
+  }
+
+  if (resource === "assets") {
+    if (!id && method === "POST") return sendJson(res, 201, await createAsset(actor, await readJson(req)));
+    if (id && method === "PUT") return sendJson(res, 200, await updateAsset(actor, id, await readJson(req)));
+    if (id && method === "DELETE") return sendJson(res, 200, await deleteAsset(actor, id));
+    throw new HttpError(405, "Metode tidak didukung untuk aset perusahaan.");
   }
 
   if (resource === "export" && method === "POST") {
