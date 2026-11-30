@@ -71,14 +71,19 @@ username dan password, dan hanya melihat proyek serta cashflow miliknya sendiri.
   halaman Pengguna. Tombol **Tolak** menghapus pendaftaran itu. Ridwan berperan
   sebagai pembuat sekaligus penyetuju akun; akun yang ia buat sendiri langsung
   aktif.
-- **Masuk/daftar dengan Google**: tombol *Lanjutkan dengan Google* di halaman
-  masuk dan daftar membuat **satu akun per akun Google** dan langsung aktif
-  (email Google sudah terverifikasi, jadi tidak perlu persetujuan). Akun itu
-  muncul di halaman Pengguna dengan tanda `Google` dan emailnya, lalu batas
-  proyek/password/hapusnya diatur pemilik seperti akun lain. Bila email Google
-  sama dengan akun yang pernah dibuat lewat Google, pengguna kembali ke akun
-  yang sama — bukan membuat akun kedua. Rincian penyiapan ada di bagian
-  [Masuk dengan Google](#masuk-dengan-google).
+- **Daftar dengan Google**: di halaman **Daftar**, isi nama perusahaan lebih
+  dulu lalu tekan *Daftar dengan Google*. Satu akun Google menjadi **satu akun
+  LamanKeuangan** yang langsung aktif memakai nama perusahaan itu (email Google
+  sudah terverifikasi, jadi tidak perlu persetujuan). Akun tersebut muncul di
+  halaman Pengguna dengan tanda `Google` dan emailnya, lalu batas
+  proyek/password/hapusnya diatur pemilik seperti akun lain. Bila akun Google
+  itu sudah pernah mendaftar, alur ini hanya memasukkan ke akun yang sama —
+  bukan membuat akun kedua.
+- **Masuk dengan Google**: tombol di halaman **Masuk** hanya untuk akun Google
+  yang sudah terdaftar lewat halaman Daftar. Akun Google yang belum terdaftar
+  dijawab dengan pesan *Akun Google ini belum terdaftar* dan tidak membuat akun
+  baru. Rincian penyiapan ada di bagian
+  [Daftar dan masuk dengan Google](#daftar-dan-masuk-dengan-google).
 - **Foto profil**: setiap pengguna bisa mengganti fotonya lewat tombol *Ubah
   foto* di halaman Pengguna (gambar diperkecil ke 256 × 256 JPEG di peramban).
   Akun `DPM` memakai logo DPM (`/assets/logo-dpm.png`) sebagai foto awal.
@@ -92,12 +97,14 @@ username dan password, dan hanya melihat proyek serta cashflow miliknya sendiri.
 - Kategori biaya masih berupa master bersama untuk semua akun.
 - Aplikasi desktop tidak memakai login dan tetap menyimpan data di SQLite.
 
-## Masuk dengan Google
+## Daftar dan masuk dengan Google
 
 Fitur ini memakai OAuth 2.0 Authorization Code tanpa dependensi: server
 menukar `code` menjadi token, memverifikasi tanda tangan ID token dengan kunci
-publik Google, lalu membuat sesi seperti login biasa. Client secret hanya ada
-di server.
+publik Google, lalu membuat akun baru (alur **daftar**) atau sesi (alur
+**masuk**) seperti login biasa. Client secret hanya ada di server. Saat daftar,
+nama perusahaan dari formulir ikut disimpan di cookie state OAuth sehingga
+akun Google tetap punya detail perusahaan.
 
 1. Buka [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
    → **Create credentials** → **OAuth client ID** → jenis **Web application**.
@@ -121,8 +128,9 @@ di server.
    `LK_BASE_URL` opsional, dipakai bila alamat publik aplikasi berbeda dari
    `Host` permintaan (mis. di belakang reverse proxy):
    `LK_BASE_URL=https://lamkeudpm.vercel.app`.
-4. Deploy/redeploy, lalu tekan **Lanjutkan dengan Google** di `/login` atau
-   `/register`.
+4. Deploy/redeploy, lalu tekan **Daftar dengan Google** di `/register` untuk
+   membuat akun baru, atau **Masuk dengan Google** di `/login` untuk akun yang
+   sudah terdaftar.
 
 Tanpa kedua variabel itu tombol tetap tampil, tetapi kembali ke halaman masuk
  dengan pesan bahwa Google belum aktif; login username/password tidak terganggu.
@@ -137,7 +145,7 @@ dari integrasi Supabase tersedia:
 ```
 SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_SECRET_KEY=...        # atau SUPABASE_SERVICE_ROLE_KEY (kunci lama)
-GOOGLE_CLIENT_ID=...           # opsional: masuk dengan Google
+GOOGLE_CLIENT_ID=...           # opsional: daftar/masuk dengan Google
 GOOGLE_CLIENT_SECRET=...
 ```
 

@@ -43,6 +43,7 @@ import {
   readAll,
   registerUser,
   sessionSecret,
+  signupWithGoogle,
   storageInfo,
   updateCashflow,
   updateCategory,
@@ -130,6 +131,21 @@ function requestOrigin(req) {
 function oauthStateCookie(value, { secure = false, maxAge = OAUTH_TTL } = {}) {
   const base = `${OAUTH_COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
   return secure ? `${base}; Secure` : base;
+}
+
+/** Cookie OAuth: state sekali pakai + tujuan alur (masuk/daftar) + perusahaan. */
+function oauthPendingCookie(pending, { secure = false, maxAge = OAUTH_TTL } = {}) {
+  const value = Buffer.from(JSON.stringify(pending), "utf8").toString("base64url");
+  return oauthStateCookie(value, { secure, maxAge });
+}
+
+function readOAuthPending(value) {
+  try {
+    const payload = JSON.parse(Buffer.from(String(value || ""), "base64url").toString("utf8"));
+    return payload && typeof payload === "object" ? payload : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Perbandingan token state tanpa membocorkan waktu. */
@@ -234,31 +250,42 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { google: googleConfig().enabled });
   }
 
-  /* Masuk dengan Google: mulai di /api/auth/google, kembali ke /callback. */
+  /*
+   * Google sebagai jalur daftar (/api/auth/google?mode=signup, dari halaman
+   * Daftar) dan jalur masuk (?mode=login, dari halaman Masuk). Halaman awal
+   * diarahkan ke accounts.google.com, lalu kembali ke /callback.
+   */
   if (resource === "auth" && id === "google") {
-    if (method !== "GET") throw new HttpError(405, "Gunakan GET untuk masuk dengan Google.");
+    if (method !== "GET") throw new HttpError(405, "Gunakan GET untuk autentikasi Google.");
+    const step = parts[3];
+    if (step && step !== "callback") throw new HttpError(404, "Endpoint autentikasi tidak ditemukan.");
+
+    const signup = url.searchParams.get("mode") === "signup";
+    const company = signup ? (url.searchParams.get("company") || "").trim().slice(0, 120) : "";
+    const mode = signup ? "signup" : "login";
+    let landing = signup ? "/register" : "/login";
+
     const { clientId, clientSecret, enabled } = googleConfig();
-    if (!enabled) return redirect(res, "/login?error=google_config");
+    if (!enabled) return redirect(res, `${landing}?error=google_config`);
 
     const redirectUri = `${requestOrigin(req)}/api/auth/google/callback`;
-    const step = parts[3];
     if (!step) {
       const state = newOAuthState();
       return redirectWithCookies(
         res,
         googleAuthUrl({ clientId, redirectUri, state }),
-        [oauthStateCookie(state, { secure })],
+        [oauthPendingCookie({ s: state, m: mode, c: company }, { secure })],
       );
     }
-    if (step !== "callback") throw new HttpError(404, "Endpoint autentikasi tidak ditemukan.");
 
     const clearState = oauthStateCookie("", { secure, maxAge: 0 });
-    const failed = (code) => redirectWithCookies(res, `/login?error=${code}`, [clearState]);
+    const pending = readOAuthPending(parseCookies(req.headers.cookie)[OAUTH_COOKIE]);
+    if (pending?.m === "signup") landing = "/register";
+    const failed = (code) => redirectWithCookies(res, `${landing}?error=${code}`, [clearState]);
     if (url.searchParams.get("error")) return failed("google_denied");
 
     const state = url.searchParams.get("state") || "";
-    const expected = parseCookies(req.headers.cookie)[OAUTH_COOKIE] || "";
-    if (!sameToken(state, expected)) return failed("google_state");
+    if (!sameToken(state, pending?.s || "")) return failed("google_state");
     const code = url.searchParams.get("code");
     if (!code) return failed("google_failed");
 
@@ -267,22 +294,28 @@ async function handleApi(req, res, url) {
       const tokens = await exchangeGoogleCode({ code, clientId, clientSecret, redirectUri });
       profile = await verifyGoogleIdToken(tokens.id_token, clientId);
     } catch (error) {
-      console.error("[lamankeungan] Masuk Google gagal:", error.message);
+      console.error("[lamankeungan] Autentikasi Google gagal:", error.message);
       return failed("google_failed");
     }
 
+    const account = {
+      sub: profile.sub,
+      email: profile.email,
+      name: profile.name,
+      picture: profile.picture,
+    };
     await openStore();
     let user;
     try {
-      user = await loginWithGoogle({
-        sub: profile.sub,
-        email: profile.email,
-        name: profile.name,
-        picture: profile.picture,
-      });
+      user =
+        pending.m === "signup"
+          ? await signupWithGoogle(account, { company: pending.c })
+          : await loginWithGoogle(account);
     } catch (error) {
       console.error("[lamankeungan] Akun Google tidak bisa dipakai:", error.message);
-      return failed(error instanceof HttpError && error.status === 409 ? "google_email" : "google_failed");
+      if (error instanceof HttpError && error.status === 409) return failed("google_email");
+      if (error instanceof HttpError && error.status === 404) return failed("google_unregistered");
+      return failed("google_failed");
     }
     if (user.status === "pending") return failed("google_pending");
 

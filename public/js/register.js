@@ -1,9 +1,13 @@
-/* LamanKeuangan Web — pendaftaran akun baru (menunggu persetujuan pemilik) */
+/* LamanKeuangan Web — pendaftaran akun baru */
+
+import { revealGoogle, showGoogleError } from "./google.js";
 
 const form = document.getElementById("register-form");
 const error = document.getElementById("register-error");
 const note = document.getElementById("register-note");
 const submit = document.getElementById("register-submit");
+const company = document.getElementById("company");
+const google = document.querySelector("[data-google].btn.google");
 
 function showError(message) {
   error.textContent = message;
@@ -11,14 +15,22 @@ function showError(message) {
   submit.disabled = false;
 }
 
-/* Tombol Google hanya tampil bila server punya kredensial OAuth. */
-fetch("/api/auth/status")
-  .then((res) => (res.ok ? res.json() : null))
-  .then((payload) => {
-    if (!payload?.google) return;
-    for (const el of document.querySelectorAll("[data-google]")) el.hidden = false;
-  })
-  .catch(() => {});
+showGoogleError(error);
+revealGoogle();
+
+/*
+ * Daftar dengan Google memakai nama perusahaan dari formulir di atas; nama itu
+ * ikut dikirim ke server lewat cookie state OAuth, bukan lewat URL Google.
+ */
+google?.addEventListener("click", (event) => {
+  const value = company.value.trim();
+  if (!value) {
+    event.preventDefault();
+    showError("Isi nama perusahaan dulu, lalu daftar dengan Google.");
+    return;
+  }
+  google.href = `/api/auth/google?mode=signup&company=${encodeURIComponent(value)}`;
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
