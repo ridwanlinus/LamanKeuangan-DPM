@@ -58,9 +58,13 @@ username dan password, dan hanya melihat proyek serta cashflow miliknya sendiri.
 
 - Proyek dan cashflow yang sudah ada menjadi milik akun `DPM`, sehingga
   pekerjaan DPM tetap utuh saat login diaktifkan.
-- Menu **Pengguna** hanya muncul untuk pemilik: membuat akun, mengganti
-  password, dan mengatur maksimal proyek (0 = tanpa batas). Akun pemilik selalu
-  tanpa batas.
+- Setelah masuk, aplikasi langsung membuka **Cashflow Perusahaan**; menu itu
+  juga berada paling atas, di atas modul proyek.
+- Menu **Pengguna** terbuka untuk semua akun dan menampilkan detail perusahaan
+  akun tersebut: nama usaha, username, peran, jumlah/batas proyek, dan tanggal
+  akun dibuat. Bagi pemilik, halaman yang sama memuat daftar akun beserta
+  tombol membuat akun, mengganti password, dan mengatur maksimal proyek
+  (0 = tanpa batas). Akun pemilik selalu tanpa batas.
 - Batas proyek diperiksa saat membuat proyek baru; proyek yang sudah ada tidak
   terhapus dan data tidak berubah saat batas diturunkan.
 - Password disimpan sebagai hash scrypt, sesi berupa cookie `HttpOnly` bertanda

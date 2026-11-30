@@ -1096,21 +1096,40 @@ function applyAccount(account) {
           : `Pengguna · maks ${me.maxProjects} proyek`;
   }
 
-  const nav = document.getElementById("nav-users");
-  if (nav) nav.hidden = me.role !== "owner";
+}
+
+/** Detail perusahaan/akun yang sedang masuk. */
+function companyDetails() {
+  const company = me?.company || me?.name || me?.username || "—";
+  const unlimited = me?.role === "owner" || me?.unlimited;
+  const created = me?.created_at ? fmtDate(String(me.created_at).slice(0, 10)) : "—";
+  return `
+  <article class="card profile-card">
+    <div class="profile-grid">
+      <div><span>Perusahaan</span><strong>${esc(company)}</strong></div>
+      <div><span>Username</span><strong>${esc(me?.username || "—")}</strong></div>
+      <div><span>Peran</span><strong>${me?.role === "owner" ? "Pemilik akun" : "Pengguna"}</strong></div>
+      <div><span>Proyek</span><strong>${me?.projectsUsed ?? 0}${unlimited ? " · tanpa batas" : ` dari ${me?.maxProjects ?? 0}`}</strong></div>
+      <div><span>Batas proyek</span><strong>${unlimited ? "Tanpa batas" : `${me?.maxProjects ?? 0} proyek`}</strong></div>
+      <div><span>Akun dibuat</span><strong>${created}</strong></div>
+    </div>
+  </article>`;
 }
 
 function usersView() {
-  const rows = state.users;
+  const isOwner = me?.role === "owner";
+  const rows = isOwner ? state.users : [];
   return `
   <header class="page-head">
-    <div><h1>Pengguna</h1><p>Akun yang bisa masuk dan batas jumlah proyek masing-masing</p></div>
-    <div class="head-actions">
-      <button class="btn primary" data-action="new-user">+ Pengguna</button>
-    </div>
+    <div><h1>Pengguna</h1><p>Informasi perusahaan akun ini${isOwner ? " dan akun yang boleh masuk" : ""}</p></div>
+    ${isOwner
+      ? `<div class="head-actions"><button class="btn primary" data-action="new-user">+ Pengguna</button></div>`
+      : ""}
   </header>
 
-  <article class="card">
+  ${companyDetails()}
+
+  ${isOwner ? `<article class="card">
     <div class="table-wrap">
       <table>
         <thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th class="num">Proyek</th><th class="num">Batas proyek</th><th></th></tr></thead>
@@ -1133,9 +1152,11 @@ function usersView() {
         </tbody>
       </table>
     </div>
-  </article>
+  </article>` : ""}
 
-  <p class="ledger-foot"><span class="summary">Batas proyek 0 berarti tanpa batas. Akun pemilik selalu tanpa batas.</span></p>`;
+  ${isOwner
+    ? `<p class="ledger-foot"><span class="summary">Batas proyek 0 berarti tanpa batas. Akun pemilik selalu tanpa batas.</span></p>`
+    : ""}`;
 }
 
 function openUserModal(userId = null) {
@@ -2185,10 +2206,9 @@ function initMobileNav() {
 
 function routeFromHash(autoOpenGroups = false) {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  const name = parts[0] || "overview";
-  /* Layar Pengguna hanya untuk pemilik akun. */
-  const allowed = name === "users" && me?.role !== "owner";
-  ui.view = !allowed && Object.hasOwn(VIEWS, name) ? name : "overview";
+  /* Tanpa hash, aplikasi langsung membuka cashflow perusahaan. */
+  const name = parts[0] || "cashflow";
+  ui.view = Object.hasOwn(VIEWS, name) ? name : "cashflow";
 
   if (ui.view === "project") {
     const id = Number(parts[1]);
@@ -2238,7 +2258,7 @@ async function boot() {
   initProjectNav();
   initMobileNav();
   window.addEventListener("hashchange", () => routeFromHash(true));
-  if (!location.hash) location.replace("#/overview");
+  if (!location.hash) location.replace("#/cashflow");
   routeFromHash();
   if (me?.role === "owner") loadUsers().catch(() => {});
 }
