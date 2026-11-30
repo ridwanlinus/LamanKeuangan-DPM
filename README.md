@@ -65,6 +65,17 @@ username dan password, dan hanya melihat proyek serta cashflow miliknya sendiri.
   akun dibuat. Bagi pemilik, halaman yang sama memuat daftar akun beserta
   tombol membuat akun, mengganti password, dan mengatur maksimal proyek
   (0 = tanpa batas). Akun pemilik selalu tanpa batas.
+- **Pendaftaran mandiri**: pengunjung membuka `/register` lalu mengisi username,
+  nama perusahaan, dan password. Akun tersimpan berstatus *Menunggu* dan belum
+  bisa dipakai — login dijawab `403` sampai pemilik menekan **Setujui** di
+  halaman Pengguna. Tombol **Tolak** menghapus pendaftaran itu. Ridwan berperan
+  sebagai pembuat sekaligus penyetuju akun; akun yang ia buat sendiri langsung
+  aktif.
+- **Foto profil**: setiap pengguna bisa mengganti fotonya lewat tombol *Ubah
+  foto* di halaman Pengguna (gambar diperkecil ke 256 × 256 JPEG di peramban).
+  Akun `DPM` memakai logo DPM (`/assets/logo-dpm.png`) sebagai foto awal.
+- Logo aplikasi memakai logo **LamanDigital** (`/assets/logo-lamandigital.png`);
+  logo DPM lama disimpan sebagai `logo-dpm.png` untuk foto profil DPM.
 - Batas proyek diperiksa saat membuat proyek baru; proyek yang sudah ada tidak
   terhapus dan data tidak berubah saat batas diturunkan.
 - Password disimpan sebagai hash scrypt, sesi berupa cookie `HttpOnly` bertanda
@@ -178,9 +189,11 @@ PUT    /api/cashflow/:id        ubah transaksi cashflow
 DELETE /api/cashflow/:id        hapus transaksi cashflow
 POST   /api/export              hasilkan laporan Excel (menerima isi tabel)
 GET    /api/health              status server, lokasi data, mode penyimpanan (file/supabase)
+POST   /api/register            pendaftaran pengunjung (status menunggu)
 POST   /api/login               masuk, menyetel cookie sesi
 POST   /api/logout              keluar, menghapus cookie sesi
 GET    /api/me                  akun yang sedang masuk beserta batas proyek
+PUT    /api/me                  ganti foto profil sendiri
 GET    /api/users               daftar pengguna (pemilik saja)
 POST   /api/users               buat pengguna (pemilik saja)
 PUT    /api/users/:id           ubah nama, password, atau batas proyek (pemilik saja)

@@ -39,11 +39,13 @@ import {
   listUsers,
   openStore,
   readAll,
+  registerUser,
   sessionSecret,
   storageInfo,
   updateCashflow,
   updateCategory,
   updateProject,
+  updatePhoto,
   updateTransaction,
   updateUser,
   userById,
@@ -171,6 +173,12 @@ async function handleApi(req, res, url) {
       await new Promise((resolve) => setTimeout(resolve, 400));
       throw new HttpError(401, "Username atau password salah.");
     }
+    if (user.status === "pending") {
+      throw new HttpError(
+        403,
+        "Akun ini masih menunggu persetujuan pemilik. Coba lagi setelah disetujui.",
+      );
+    }
     const token = signSession(user.id, sessionSecret());
     return sendJson(
       res,
@@ -184,11 +192,28 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ok: true }, { "Set-Cookie": clearSessionCookie({ secure }) });
   }
 
+  if (resource === "register") {
+    if (method !== "POST") throw new HttpError(405, "Gunakan POST untuk mendaftar.");
+    const body = await readJson(req);
+    await openStore();
+    const user = await registerUser(body);
+    return sendJson(res, 201, {
+      ok: true,
+      user: { username: user.username, company: user.company, status: user.status },
+      message: "Pendaftaran diterima. Akun bisa dipakai setelah disetujui pemilik.",
+    });
+  }
+
   // Semua endpoint di bawah ini wajib punya sesi yang sah.
   const actor = await currentActor(req);
   if (!actor) throw new HttpError(401, "Sesi Anda berakhir. Silakan masuk kembali.");
 
   if (resource === "me") {
+    if (method === "PUT") {
+      const body = await readJson(req);
+      if (body.photo !== undefined) await updatePhoto(actor, body.photo);
+      return sendJson(res, 200, currentAccount(userById(actor.id)));
+    }
     return sendJson(res, 200, currentAccount(actor));
   }
 
@@ -304,6 +329,10 @@ async function serveStatic(req, res, url, actor) {
   if (url.pathname === "/login" || url.pathname === "/login.html") {
     if (actor) return redirect(res, "/");
     return sendFile(req, res, path.join(PUBLIC_DIR, "login.html"));
+  }
+  if (url.pathname === "/register" || url.pathname === "/register.html") {
+    if (actor) return redirect(res, "/");
+    return sendFile(req, res, path.join(PUBLIC_DIR, "register.html"));
   }
   if ((url.pathname === "/" || url.pathname === "/index.html") && !actor) {
     return redirect(res, "/login");

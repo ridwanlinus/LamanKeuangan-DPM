@@ -1075,6 +1075,35 @@ async function loadUsers() {
   state.users = await api("/users");
 }
 
+/** Perkecil gambar pilihan pengguna menjadi avatar persegi (data URL JPEG). */
+function resizePhoto(file, size = 256) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      reject(new Error("Pilih berkas gambar PNG, JPEG, atau WebP."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Berkas tidak bisa dibaca."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Gambar tidak bisa dibuka."));
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const scale = Math.max(size / image.width, size / image.height);
+        const w = image.width * scale;
+        const h = image.height * scale;
+        ctx.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 /** Identitas akun di sidebar, judul halaman, dan menu khusus pemilik. */
 function applyAccount(account) {
   if (!account) return;
@@ -1087,6 +1116,20 @@ function applyAccount(account) {
   const box = document.getElementById("side-user");
   if (box) {
     box.hidden = false;
+    const photo = document.getElementById("user-photo");
+    const initials = document.getElementById("user-initials");
+    if (photo && initials) {
+      if (me.photo) {
+        photo.src = me.photo;
+        photo.hidden = false;
+        initials.hidden = true;
+      } else {
+        photo.hidden = true;
+        photo.removeAttribute("src");
+        initials.hidden = false;
+        initials.textContent = String(me.name || me.username || "?").trim().slice(0, 2).toUpperCase();
+      }
+    }
     document.getElementById("user-name").textContent = me.name || me.username;
     document.getElementById("user-role").textContent =
       me.role === "owner"
@@ -1103,8 +1146,19 @@ function companyDetails() {
   const company = me?.company || me?.name || me?.username || "—";
   const unlimited = me?.role === "owner" || me?.unlimited;
   const created = me?.created_at ? fmtDate(String(me.created_at).slice(0, 10)) : "—";
+  const initials = String(me?.name || me?.username || "?").trim().slice(0, 2).toUpperCase();
   return `
   <article class="card profile-card">
+    <div class="profile-head">
+      ${me?.photo
+        ? `<img class="avatar avatar-lg" src="${esc(me.photo)}" alt="Foto profil ${esc(me?.name || "")}">`
+        : `<span class="avatar avatar-lg avatar-fallback">${esc(initials)}</span>`}
+      <div class="profile-head-text">
+        <strong>${esc(company)}</strong>
+        <small>${esc(me?.username || "")}</small>
+      </div>
+      <button class="btn small" data-action="change-photo">Ubah foto</button>
+    </div>
     <div class="profile-grid">
       <div><span>Perusahaan</span><strong>${esc(company)}</strong></div>
       <div><span>Username</span><strong>${esc(me?.username || "—")}</strong></div>
@@ -1119,9 +1173,10 @@ function companyDetails() {
 function usersView() {
   const isOwner = me?.role === "owner";
   const rows = isOwner ? state.users : [];
+  const pendingCount = rows.filter((u) => u.status === "pending").length;
   return `
   <header class="page-head">
-    <div><h1>Pengguna</h1><p>Informasi perusahaan akun ini${isOwner ? " dan akun yang boleh masuk" : ""}</p></div>
+    <div><h1>Pengguna</h1><p>Informasi perusahaan akun ini${isOwner ? ` dan akun yang boleh masuk${pendingCount ? ` · ${pendingCount} menunggu persetujuan` : ""}` : ""}</p></div>
     ${isOwner
       ? `<div class="head-actions"><button class="btn primary" data-action="new-user">+ Pengguna</button></div>`
       : ""}
@@ -1132,23 +1187,30 @@ function usersView() {
   ${isOwner ? `<article class="card">
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th class="num">Proyek</th><th class="num">Batas proyek</th><th></th></tr></thead>
+        <thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Status</th><th class="num">Proyek</th><th class="num">Batas proyek</th><th></th></tr></thead>
         <tbody>
           ${rows.length
             ? rows
-                .map((u) => `<tr>
+                .map((u) => {
+                  const pending = u.status === "pending";
+                  return `<tr>
                   <td class="strong">${esc(u.username)}</td>
                   <td>${esc(u.name || "—")}</td>
                   <td><span class="role-chip ${u.role === "owner" ? "owner" : "member"}">${u.role === "owner" ? "Pemilik" : "Pengguna"}</span></td>
+                  <td><span class="status-chip ${pending ? "pending" : "active"}">${pending ? "Menunggu" : "Aktif"}</span></td>
                   <td class="num">${u.projects}</td>
                   <td class="num">${u.role === "owner" || !u.maxProjects ? "Tanpa batas" : `${u.maxProjects}`}</td>
                   <td class="num actions-cell">
-                    <button class="btn small" data-action="edit-user" data-id="${u.id}">Ubah</button>
-                    ${u.role === "owner" ? "" : `<button class="btn small danger" data-action="delete-user" data-id="${u.id}">Hapus</button>`}
+                    ${pending
+                      ? `<button class="btn small primary" data-action="approve-user" data-id="${u.id}">Setujui</button>
+                         <button class="btn small danger" data-action="reject-user" data-id="${u.id}">Tolak</button>`
+                      : `<button class="btn small" data-action="edit-user" data-id="${u.id}">Ubah</button>
+                         ${u.role === "owner" ? "" : `<button class="btn small danger" data-action="delete-user" data-id="${u.id}">Hapus</button>`}`}
                   </td>
-                </tr>`)
+                </tr>`;
+                })
                 .join("")
-            : `<tr><td colspan="6"><p class="empty">Belum ada pengguna lain.</p></td></tr>`}
+            : `<tr><td colspan="7"><p class="empty">Belum ada pengguna.</p></td></tr>`}
         </tbody>
       </table>
     </div>
@@ -1184,7 +1246,9 @@ function openUserModal(userId = null) {
 
   showModal({
     title: isNew ? "Pengguna baru" : `Ubah pengguna ${user.username}`,
-    subtitle: isNew ? "Akun ini hanya melihat proyek dan cashflow miliknya sendiri." : "",
+    subtitle: isNew
+      ? "Akun buatan pemilik langsung aktif dan hanya melihat proyek serta cashflow miliknya sendiri."
+      : "",
     submit: isNew ? "Buat pengguna" : "Simpan",
     body,
     onSubmit: async (element) => {
@@ -1862,12 +1926,66 @@ async function handleAction(action, element) {
       location.replace("/login");
       return;
 
+    case "change-photo": {
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = "image/png,image/jpeg,image/webp";
+      picker.addEventListener("change", async () => {
+        const file = picker.files?.[0];
+        if (!file) return;
+        try {
+          const photo = await resizePhoto(file);
+          const account = await api("/me", { method: "PUT", body: { photo } });
+          applyAccount(account);
+          render();
+          toast("Foto profil diperbarui.");
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+      picker.click();
+      return;
+    }
+
     case "new-user":
       return openUserModal();
 
     case "edit-user":
       if (!id) return toast("Pilih satu pengguna terlebih dahulu.", "error");
       return openUserModal(id);
+
+    case "approve-user": {
+      const user = state.users.find((u) => u.id === id);
+      if (!user) return;
+      try {
+        await api(`/users/${id}`, { method: "PUT", body: { status: "active" } });
+        await loadUsers();
+        render();
+        toast(`Akun ${user.username} disetujui.`);
+      } catch (err) {
+        toast(err.message, "error");
+      }
+      return;
+    }
+
+    case "reject-user": {
+      const user = state.users.find((u) => u.id === id);
+      if (!user) return;
+      const yes = await askConfirm({
+        title: "Tolak pendaftaran",
+        message: `Tolak dan hapus akun "${user.username}"? Pendaftar perlu mendaftar ulang untuk mencoba lagi.`,
+      });
+      if (!yes) return;
+      try {
+        await api(`/users/${id}`, { method: "DELETE" });
+        await loadUsers();
+        render();
+        toast("Pendaftaran ditolak dan akun dihapus.");
+      } catch (err) {
+        toast(err.message, "error");
+      }
+      return;
+    }
 
     case "delete-user": {
       if (!id) return toast("Pilih satu pengguna terlebih dahulu.", "error");

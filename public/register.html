@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18213F">
+  <title>Daftar — LamanKeuangan ERP</title>
+  <link rel="icon" href="/assets/icon.png">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="auth-body">
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <div class="auth-brand">
+        <img src="/assets/logo.png" alt="LamanKeuangan">
+        <span>
+          <strong>LamanKeuangan</strong>
+          <small>Finance ERP · Laman Digital</small>
+        </span>
+      </div>
+
+      <h1>Daftar akun</h1>
+      <p class="auth-sub">Pendaftaran diperiksa pemilik akun terlebih dahulu. Anda bisa masuk setelah disetujui.</p>
+
+      <form id="register-form" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="3–32 karakter" required autofocus>
+        </div>
+        <div class="field">
+          <label for="company">Nama perusahaan</label>
+          <input id="company" name="company" type="text" autocapitalize="words" placeholder="Contoh: CV Karya Abadi" required>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" placeholder="min. 6 karakter" required>
+        </div>
+        <div class="field">
+          <label for="confirm">Ulangi password</label>
+          <input id="confirm" name="confirm" type="password" autocomplete="new-password" required>
+        </div>
+        <p class="form-error" id="register-error" hidden></p>
+        <p class="form-note" id="register-note" hidden></p>
+        <button class="btn primary wide" type="submit" id="register-submit">Kirim pendaftaran</button>
+      </form>
+
+      <p class="auth-switch">Sudah punya akun? <a href="/login">Masuk</a></p>
+      <p class="auth-foot">LamanKeuangan ERP</p>
+    </section>
+  </main>
+
+  <script type="module" src="/js/register.js"></script>
+</body>
+</html>
