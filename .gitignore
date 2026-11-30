@@ -1,0 +1,9 @@
+# Data keuangan berjalan tidak ikut di-commit (repo publik).
+data/*.json
+!data/.gitkeep
+
+# Berkas sistem / editor
+.DS_Store
+Thumbs.db
+*.swp
+node_modules/

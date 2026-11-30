@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18213F">
+  <title>LamanKeuangan ERP — PT. Diande Putra Mandiri</title>
+  <link rel="icon" href="/assets/icon.png">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-logo"><img src="/assets/logo.png" alt="Logo DPM"></span>
+        <span class="brand-text">
+          <strong>LamanKeuangan</strong>
+          <small>DPM · FINANCE ERP</small>
+        </span>
+        <button type="button" class="nav-burger" id="nav-burger" aria-label="Buka menu" aria-expanded="false" aria-controls="main-nav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+
+      <nav class="nav" id="main-nav" aria-label="Menu utama">
+        <button type="button" class="nav-section nav-toggle" id="nav-project-toggle" aria-expanded="true" aria-controls="nav-project">
+          <span>MODUL PROYEK</span>
+          <svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="nav-group" id="nav-project">
+          <a href="#/overview" data-route="overview" title="Dashboard gabungan seluruh proyek">Semua Proyek</a>
+          <a href="#/project" data-route="project" title="Analisis biaya per proyek">Dashboard Proyek</a>
+          <a href="#/ledger" data-route="ledger" title="Buku kas terpisah tiap proyek">Buku Kas Proyek</a>
+          <a href="#/projects" data-route="projects" title="Kelola proyek dan anggaran">Master Proyek</a>
+          <a href="#/categories" data-route="categories" title="Kategori &amp; kelompok arus kas">Kategori</a>
+        </div>
+
+        <span class="nav-section spaced">MODUL PERUSAHAAN</span>
+        <a href="#/cashflow" data-route="cashflow" title="Cash in dan cash out internal PT. Diande Putra Mandiri">Cashflow Perusahaan</a>
+      </nav>
+
+      <div class="side-stats">
+        <span class="nav-section">TRANSAKSI PROYEK</span>
+        <strong id="stat-count">0</strong>
+        <small id="stat-projects">0 proyek</small>
+      </div>
+
+      <div class="side-foot">
+        <span>PT. Diande Putra Mandiri</span>
+        <span>Data tersimpan di server</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div id="view" class="view" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <dialog id="modal" class="modal"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

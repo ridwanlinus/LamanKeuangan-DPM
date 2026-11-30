@@ -1,0 +1,142 @@
+# LamanKeuangan Web
+
+Versi web dari ERP keuangan proyek **PT. Diande Putra Mandiri** — layar dan
+fitur yang sama dengan aplikasi desktop, dibuka lewat peramban sehingga bisa
+dipakai bersama dari beberapa komputer.
+
+## Menjalankan
+
+```bash
+git clone https://github.com/ridwanlinus/LamanKeuangan-DPM.git
+cd LamanKeuangan-DPM
+node server.mjs
+```
+
+Buka <http://localhost:8090> (harus dengan `http://` dan portnya). Server juga
+membuka peramban sendiri bila dijalankan dari sesi desktop.
+
+- Butuh Node 18+ (disarankan 20+). Tidak ada `npm install`, tidak ada dependensi.
+- Port diubah lewat `PORT` (mis. `PORT=9000 node server.mjs`). Tanpa `PORT`,
+  bila 8090 sibuk server memakai port berikutnya dan menuliskan alamatnya.
+- Jangan tutup terminal tempat server berjalan — proses ikut berhenti.
+- Server mendengarkan `0.0.0.0`, jadi komputer lain di jaringan kantor bisa
+  membuka `http://<ip-komputer>:8090`. Di Ubuntu, izinkan port bila firewall
+  aktif: `sudo ufw allow 8090/tcp`.
+
+### Bila localhost tidak bisa dibuka
+
+1. Pastikan terminal masih menjalankan server dan menampilkan
+   `LamanKeuangan Web berjalan di http://localhost:<port>`.
+2. Periksa dari terminal lain:
+
+   ```bash
+   curl http://localhost:8090/api/health
+   ```
+
+   Jawaban `{"ok":true,...}` berarti server hidup; masalahnya di alamat yang
+   dibuka di peramban (pakai `http`, bukan `https`, dan sertakan port).
+3. Bila terminal menampilkan `Port 8090 sudah dipakai`, jalankan
+   `PORT=8091 node server.mjs` lalu buka `http://localhost:8091`.
+4. Bila muncul pesan Node.js tidak ditemukan, pasang Node.js 18+ lebih dahulu.
+5. Alamat `http://0.0.0.0:8090` tidak bisa dibuka; itu hanya alamat dengaran.
+   Gunakan `localhost`.
+
+## Data
+
+- Berkas data: `data/lamankeungan.json`, dibuat otomatis saat pertama
+  dijalankan. Repositori ini sengaja **tidak** memuat data keuangan: aplikasi
+  mulai dengan kategori bawaan dan daftar proyek kosong.
+- Untuk mulai dari data yang sudah ada, letakkan `seed.json` di `data/` sebelum
+  server pertama kali dijalankan; isinya dipakai sebagai data awal lalu
+  disimpan sebagai `lamankeungan.json`. Berkas seed dari aplikasi desktop
+  berisi 2 proyek, 14 kategori, dan transaksi yang tercatat.
+- Berkas data diabaikan Git (lihat `.gitignore`), jadi aman menjalankan server
+  langsung di folder hasil clone tanpa ikut ter-commit.
+- Transaksi proyek dan transaksi cashflow perusahaan disimpan di berkas yang
+  sama tetapi di koleksi berbeda (`transactions` dan `cashflow`), sehingga
+  laporan proyek tidak pernah bercampur dengan kas perusahaan. Berkas data lama
+  otomatis mendapat koleksi `cashflow` kosong.
+- Arahkan penyimpanan ke folder lain (mis. untuk cadangan di luar folder
+  aplikasi) dengan `LK_DATA_DIR`:
+
+  ```bash
+  LK_DATA_DIR=/srv/lamankeuangan ./LamanKeuangan-web
+  ```
+
+- Cadangkan cukup dengan menyalin `lamankeungan.json`. Untuk mengulang dari
+  data awal, hentikan server lalu hapus berkas itu.
+
+## Fitur
+
+Navigasi dibagi menjadi dua modul: **Proyek** (semua layar proyek) dan
+**Perusahaan** (arus kas internal PT DPM, terpisah dari kas proyek).
+
+| Layar | Isi |
+| --- | --- |
+| **Semua Proyek** | KPI proyek/anggaran/realisasi/saldo, peringkat realisasi per proyek, komposisi kategori, tabel kinerja proyek, transaksi terbaru, filter periode, ekspor |
+| **Dashboard Proyek** | Pilih proyek, identitas & status, anggaran vs realisasi, arus kas bulanan, komposisi biaya, rincian per kategori, kelompok arus kas, transaksi proyek |
+| **Buku Kas Proyek** | Buku kas gabungan atau khusus satu proyek, filter proyek/kategori/jenis/periode/pencarian, tambah/ubah/hapus transaksi |
+| **Master Proyek** | CRUD proyek: kode, nama, klien, lokasi, anggaran, periode, status, catatan |
+| **Kategori** | CRUD kategori dengan kelompok arus kas, jenis, warna, pemakaian, dan total |
+| **Cashflow Perusahaan** | Modul terpisah untuk cash in & cash out internal PT DPM: KPI saldo kas perusahaan, arus kas bulanan, komposisi cash out per kategori, filter jenis/periode/pencarian, CRUD, ekspor |
+
+**Ekspor Excel** di setiap layar menghasilkan berkas `.xlsx` asli dengan kop
+PT. Diande Putra Mandiri, judul laporan, tabel berwarna, filter otomatis,
+angka rupiah, dan ringkasan total — formatnya sama dengan ekspor aplikasi
+desktop.
+
+## API
+
+Semua dipakai oleh antarmuka web; berguna juga untuk integrasi lain.
+
+```
+GET    /api/data                seluruh proyek, kategori, transaksi
+GET    /api/meta                daftar kelompok, jenis, status
+POST   /api/projects            buat proyek
+PUT    /api/projects/:id        ubah proyek
+DELETE /api/projects/:id        hapus proyek (transaksinya ikut terhapus)
+POST   /api/categories          buat kategori
+PUT    /api/categories/:id      ubah kategori
+DELETE /api/categories/:id      hapus kategori (ditolak bila masih dipakai)
+POST   /api/transactions        buat transaksi proyek
+PUT    /api/transactions/:id    ubah transaksi proyek
+DELETE /api/transactions/:id    hapus transaksi proyek
+GET    /api/cashflow            transaksi cashflow perusahaan
+POST   /api/cashflow            buat transaksi cashflow (kind: masuk/keluar)
+PUT    /api/cashflow/:id        ubah transaksi cashflow
+DELETE /api/cashflow/:id        hapus transaksi cashflow
+POST   /api/export              hasilkan laporan Excel (menerima isi tabel)
+GET    /api/health              status server dan lokasi berkas data
+```
+
+Kesalahan dikembalikan sebagai `{"error": "pesan"}` dengan status 4xx/5xx.
+
+## Struktur
+
+```
+web/
+├── server.mjs            # server HTTP: API, berkas statis, ekspor
+├── lib/
+│   ├── store.mjs         # penyimpanan JSON + validasi
+│   └── xlsx.mjs          # penulis .xlsx tanpa dependensi
+├── data/
+│   ├── seed.json         # opsional, data awal (tidak disertakan di repo)
+│   └── lamankeungan.json # data berjalan (dibuat otomatis, diabaikan Git)
+└── public/
+    ├── index.html
+    ├── css/app.css
+    ├── js/app.js
+    └── assets/           # logo & ikon DPM
+```
+
+## Catatan pemakaian
+
+- `LK_NO_OPEN=1 node server.mjs` mematikan pembukaan peramban otomatis.
+- Aplikasi ini tidak punya halaman login. Jalankan di jaringan internal, atau
+  taruh di belakang reverse proxy (Caddy/Nginx) dengan autentikasi bila perlu
+  diakses dari internet.
+- Penyimpanan JSON cocok untuk satu kantor dengan beberapa pengguna; tulis
+  dilakukan berurutan oleh satu proses server. Untuk pemakaian yang jauh lebih
+  besar, pindahkan `lib/store.mjs` ke basis data.
+- Aplikasi desktop tetap bisa dipakai berdampingan; keduanya menyimpan data
+  terpisah (SQLite vs JSON).
