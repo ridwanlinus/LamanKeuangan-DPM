@@ -11,6 +11,15 @@ function showError(message) {
   submit.disabled = false;
 }
 
+/* Tombol Google hanya tampil bila server punya kredensial OAuth. */
+fetch("/api/auth/status")
+  .then((res) => (res.ok ? res.json() : null))
+  .then((payload) => {
+    if (!payload?.google) return;
+    for (const el of document.querySelectorAll("[data-google]")) el.hidden = false;
+  })
+  .catch(() => {});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   error.hidden = true;

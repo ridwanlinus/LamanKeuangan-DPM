@@ -670,6 +670,34 @@ tr.selected:hover td { background: #e6e9f5; }
   font-size: 12px;
 }
 .btn.wide { width: 100%; justify-content: center; }
+
+.auth-sep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.auth-sep::before,
+.auth-sep::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.btn.google {
+  justify-content: center;
+  gap: 9px;
+  min-height: 40px;
+  background: #fff;
+  border-color: #d8dce8;
+  color: var(--ink);
+  font-weight: 700;
+}
+.btn.google:hover { background: #f7f8fc; }
+.auth-hint { color: var(--muted); font-size: 11px; text-align: center; line-height: 1.45; }
+.auth-sep[hidden],
+.btn.google[hidden],
+.auth-hint[hidden] { display: none; }
+
 .auth-foot { color: var(--muted); font-size: 10.5px; text-align: center; }
 
 .avatar {

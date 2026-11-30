@@ -71,9 +71,18 @@ username dan password, dan hanya melihat proyek serta cashflow miliknya sendiri.
   halaman Pengguna. Tombol **Tolak** menghapus pendaftaran itu. Ridwan berperan
   sebagai pembuat sekaligus penyetuju akun; akun yang ia buat sendiri langsung
   aktif.
+- **Masuk/daftar dengan Google**: tombol *Lanjutkan dengan Google* di halaman
+  masuk dan daftar membuat **satu akun per akun Google** dan langsung aktif
+  (email Google sudah terverifikasi, jadi tidak perlu persetujuan). Akun itu
+  muncul di halaman Pengguna dengan tanda `Google` dan emailnya, lalu batas
+  proyek/password/hapusnya diatur pemilik seperti akun lain. Bila email Google
+  sama dengan akun yang pernah dibuat lewat Google, pengguna kembali ke akun
+  yang sama — bukan membuat akun kedua. Rincian penyiapan ada di bagian
+  [Masuk dengan Google](#masuk-dengan-google).
 - **Foto profil**: setiap pengguna bisa mengganti fotonya lewat tombol *Ubah
   foto* di halaman Pengguna (gambar diperkecil ke 256 × 256 JPEG di peramban).
   Akun `DPM` memakai logo DPM (`/assets/logo-dpm.png`) sebagai foto awal.
+  Akun Google memakai foto profil Google-nya bila tersedia.
 - Logo aplikasi memakai logo **LamanDigital** (`/assets/logo-lamandigital.png`);
   logo DPM lama disimpan sebagai `logo-dpm.png` untuk foto profil DPM.
 - Batas proyek diperiksa saat membuat proyek baru; proyek yang sudah ada tidak
@@ -82,6 +91,41 @@ username dan password, dan hanya melihat proyek serta cashflow miliknya sendiri.
   tangan HMAC (7 hari), jadi tidak perlu penyimpanan sesi di server.
 - Kategori biaya masih berupa master bersama untuk semua akun.
 - Aplikasi desktop tidak memakai login dan tetap menyimpan data di SQLite.
+
+## Masuk dengan Google
+
+Fitur ini memakai OAuth 2.0 Authorization Code tanpa dependensi: server
+menukar `code` menjadi token, memverifikasi tanda tangan ID token dengan kunci
+publik Google, lalu membuat sesi seperti login biasa. Client secret hanya ada
+di server.
+
+1. Buka [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+   → **Create credentials** → **OAuth client ID** → jenis **Web application**.
+2. Tambahkan **Authorized redirect URIs**:
+
+   ```
+   https://lamkeudpm.vercel.app/api/auth/google/callback
+   http://localhost:8090/api/auth/google/callback
+   ```
+
+   Untuk domain lain (atau port lain saat mencoba di lokal), tambahkan alamat
+   itu dengan akhiran `/api/auth/google/callback`.
+3. Pasang dua variabel lingkungan pada project Vercel (Settings → Environment
+   Variables) atau terminal lokal:
+
+   ```
+   GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=...
+   ```
+
+   `LK_BASE_URL` opsional, dipakai bila alamat publik aplikasi berbeda dari
+   `Host` permintaan (mis. di belakang reverse proxy):
+   `LK_BASE_URL=https://lamkeudpm.vercel.app`.
+4. Deploy/redeploy, lalu tekan **Lanjutkan dengan Google** di `/login` atau
+   `/register`.
+
+Tanpa kedua variabel itu tombol tetap tampil, tetapi kembali ke halaman masuk
+ dengan pesan bahwa Google belum aktif; login username/password tidak terganggu.
 
 ## Deploy ke Vercel
 
@@ -93,6 +137,8 @@ dari integrasi Supabase tersedia:
 ```
 SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_SECRET_KEY=...        # atau SUPABASE_SERVICE_ROLE_KEY (kunci lama)
+GOOGLE_CLIENT_ID=...           # opsional: masuk dengan Google
+GOOGLE_CLIENT_SECRET=...
 ```
 
 Project `lamkeu.dpm` (`https://lamkeudpm.vercel.app`) **tidak** terhubung ke
@@ -190,6 +236,8 @@ DELETE /api/cashflow/:id        hapus transaksi cashflow
 POST   /api/export              hasilkan laporan Excel (menerima isi tabel)
 GET    /api/health              status server, lokasi data, mode penyimpanan (file/supabase)
 POST   /api/register            pendaftaran pengunjung (status menunggu)
+GET    /api/auth/google         mulai masuk dengan Google (redirect ke Google)
+GET    /api/auth/google/callback  kembali dari Google, membuat sesi
 POST   /api/login               masuk, menyetel cookie sesi
 POST   /api/logout              keluar, menghapus cookie sesi
 GET    /api/me                  akun yang sedang masuk beserta batas proyek
@@ -227,9 +275,9 @@ web/
 ## Catatan pemakaian
 
 - `LK_NO_OPEN=1 node server.mjs` mematikan pembukaan peramban otomatis.
-- Aplikasi ini tidak punya halaman login. Jalankan di jaringan internal, atau
-  taruh di belakang reverse proxy (Caddy/Nginx) dengan autentikasi bila perlu
-  diakses dari internet.
+- Aplikasi ini memakai login akun sendiri (lihat bagian *Akun, login, dan
+  batas proyek*) dan bisa diakses dari internet; tetap disarankan memakai
+  HTTPS, misalnya lewat Vercel atau reverse proxy Caddy/Nginx.
 - Penyimpanan JSON cocok untuk satu kantor dengan beberapa pengguna; tulis
   dilakukan berurutan oleh satu proses server. Untuk pemakaian yang jauh lebih
   besar, pindahkan `lib/store.mjs` ke basis data.

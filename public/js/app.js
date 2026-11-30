@@ -1162,6 +1162,7 @@ function companyDetails() {
     <div class="profile-grid">
       <div><span>Perusahaan</span><strong>${esc(company)}</strong></div>
       <div><span>Username</span><strong>${esc(me?.username || "—")}</strong></div>
+      ${me?.email ? `<div><span>Email</span><strong>${esc(me.email)}</strong></div>` : ""}
       <div><span>Peran</span><strong>${me?.role === "owner" ? "Pemilik akun" : "Pengguna"}</strong></div>
       <div><span>Proyek</span><strong>${me?.projectsUsed ?? 0}${unlimited ? " · tanpa batas" : ` dari ${me?.maxProjects ?? 0}`}</strong></div>
       <div><span>Batas proyek</span><strong>${unlimited ? "Tanpa batas" : `${me?.maxProjects ?? 0} proyek`}</strong></div>
@@ -1194,7 +1195,7 @@ function usersView() {
                 .map((u) => {
                   const pending = u.status === "pending";
                   return `<tr>
-                  <td class="strong">${esc(u.username)}</td>
+                  <td class="strong">${esc(u.username)}${u.google ? ` <span class="chip gray">Google</span>` : ""}</td>
                   <td>${esc(u.name || "—")}</td>
                   <td><span class="role-chip ${u.role === "owner" ? "owner" : "member"}">${u.role === "owner" ? "Pemilik" : "Pengguna"}</span></td>
                   <td><span class="status-chip ${pending ? "pending" : "active"}">${pending ? "Menunggu" : "Aktif"}</span></td>

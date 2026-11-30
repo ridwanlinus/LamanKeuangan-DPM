@@ -10,6 +10,7 @@
  */
 
 import { createServer } from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { spawn } from "node:child_process";
@@ -37,6 +38,7 @@ import {
   findUser,
   isOwner,
   listUsers,
+  loginWithGoogle,
   openStore,
   readAll,
   registerUser,
@@ -58,6 +60,13 @@ import {
   sessionCookie,
   signSession,
 } from "./lib/auth.mjs";
+import {
+  exchangeGoogleCode,
+  googleAuthUrl,
+  googleConfig,
+  newOAuthState,
+  verifyGoogleIdToken,
+} from "./lib/google.mjs";
 import { reportXlsx } from "./lib/xlsx.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -68,6 +77,8 @@ const REQUESTED_PORT = Number(process.env.PORT || process.env.LK_PORT || DEFAULT
 // Port yang diminta eksplisit tidak digeser; tanpa PORT, port sibuk dicari berikutnya.
 const PORT_IS_FIXED = Boolean(process.env.PORT || process.env.LK_PORT);
 const MAX_BODY = 2 * 1024 * 1024;
+const OAUTH_COOKIE = "lk_oauth";
+const OAUTH_TTL = 600; // 10 menit untuk menyelesaikan pilihan akun Google
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -100,6 +111,32 @@ function sendJson(res, status, payload, extraHeaders = {}) {
 function redirect(res, location) {
   res.writeHead(302, { Location: location, "Cache-Control": "no-store" });
   res.end();
+}
+
+function redirectWithCookies(res, location, cookies = []) {
+  const headers = { Location: location, "Cache-Control": "no-store" };
+  if (cookies.length) headers["Set-Cookie"] = cookies;
+  res.writeHead(302, headers);
+  res.end();
+}
+
+/* Alamat asli aplikasi, dipakai sebagai redirect_uri Google. */
+function requestOrigin(req) {
+  const fixed = (process.env.LK_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (fixed) return fixed;
+  return `${isHttps(req) ? "https" : "http"}://${req.headers.host || "localhost"}`;
+}
+
+function oauthStateCookie(value, { secure = false, maxAge = OAUTH_TTL } = {}) {
+  const base = `${OAUTH_COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+  return secure ? `${base}; Secure` : base;
+}
+
+/** Perbandingan token state tanpa membocorkan waktu. */
+function sameToken(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length > 0 && left.length === right.length && timingSafeEqual(left, right);
 }
 
 function isHttps(req) {
@@ -190,6 +227,67 @@ async function handleApi(req, res, url) {
 
   if (resource === "logout") {
     return sendJson(res, 200, { ok: true }, { "Set-Cookie": clearSessionCookie({ secure }) });
+  }
+
+  /* Halaman masuk menanyakan apakah tombol Google perlu ditampilkan. */
+  if (resource === "auth" && id === "status" && method === "GET") {
+    return sendJson(res, 200, { google: googleConfig().enabled });
+  }
+
+  /* Masuk dengan Google: mulai di /api/auth/google, kembali ke /callback. */
+  if (resource === "auth" && id === "google") {
+    if (method !== "GET") throw new HttpError(405, "Gunakan GET untuk masuk dengan Google.");
+    const { clientId, clientSecret, enabled } = googleConfig();
+    if (!enabled) return redirect(res, "/login?error=google_config");
+
+    const redirectUri = `${requestOrigin(req)}/api/auth/google/callback`;
+    const step = parts[3];
+    if (!step) {
+      const state = newOAuthState();
+      return redirectWithCookies(
+        res,
+        googleAuthUrl({ clientId, redirectUri, state }),
+        [oauthStateCookie(state, { secure })],
+      );
+    }
+    if (step !== "callback") throw new HttpError(404, "Endpoint autentikasi tidak ditemukan.");
+
+    const clearState = oauthStateCookie("", { secure, maxAge: 0 });
+    const failed = (code) => redirectWithCookies(res, `/login?error=${code}`, [clearState]);
+    if (url.searchParams.get("error")) return failed("google_denied");
+
+    const state = url.searchParams.get("state") || "";
+    const expected = parseCookies(req.headers.cookie)[OAUTH_COOKIE] || "";
+    if (!sameToken(state, expected)) return failed("google_state");
+    const code = url.searchParams.get("code");
+    if (!code) return failed("google_failed");
+
+    let profile;
+    try {
+      const tokens = await exchangeGoogleCode({ code, clientId, clientSecret, redirectUri });
+      profile = await verifyGoogleIdToken(tokens.id_token, clientId);
+    } catch (error) {
+      console.error("[lamankeungan] Masuk Google gagal:", error.message);
+      return failed("google_failed");
+    }
+
+    await openStore();
+    let user;
+    try {
+      user = await loginWithGoogle({
+        sub: profile.sub,
+        email: profile.email,
+        name: profile.name,
+        picture: profile.picture,
+      });
+    } catch (error) {
+      console.error("[lamankeungan] Akun Google tidak bisa dipakai:", error.message);
+      return failed(error instanceof HttpError && error.status === 409 ? "google_email" : "google_failed");
+    }
+    if (user.status === "pending") return failed("google_pending");
+
+    const token = signSession(user.id, sessionSecret());
+    return redirectWithCookies(res, "/", [sessionCookie(token, { secure }), clearState]);
   }
 
   if (resource === "register") {
