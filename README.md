@@ -60,7 +60,7 @@ membuka peramban sendiri bila dijalankan dari sesi desktop.
   aplikasi) dengan `LK_DATA_DIR`:
 
   ```bash
-  LK_DATA_DIR=/srv/lamankeuangan ./LamanKeuangan-web
+  LK_DATA_DIR=/srv/lamankeuangan node server.mjs
   ```
 
 - Cadangkan cukup dengan menyalin `lamankeungan.json`. Untuk mengulang dari
