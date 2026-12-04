@@ -1,0 +1,329 @@
+{
+ "projects": [
+  {
+   "id": 3,
+   "code": "SEKOLAH BPK PENABUR",
+   "name": "Pekerjaan Galian Sekolah BPK Penabur",
+   "client": "Total Bangun Persada",
+   "location": "Let Jen S. Parman Kav. 106A West Jakarta - Indonesia",
+   "budget": 340041027,
+   "start_date": "2026-12-05",
+   "end_date": "2027-03-31",
+   "status": "Berjalan",
+   "note": "Digunakan Untuk General Ledger",
+   "created_at": "2026-11-26 10:56:07",
+   "owner_id": 2
+  }
+ ],
+ "categories": [
+  {
+   "id": 1,
+   "name": "Material & subkontraktor",
+   "grp": "Operasional",
+   "kind": "pengeluaran",
+   "color": "#2A3565",
+   "sort": 0
+  },
+  {
+   "id": 2,
+   "name": "Upah & tenaga kerja",
+   "grp": "Operasional",
+   "kind": "pengeluaran",
+   "color": "#EF7424",
+   "sort": 1
+  },
+  {
+   "id": 3,
+   "name": "BBM, perawatan & sewa alat",
+   "grp": "Operasional",
+   "kind": "pengeluaran",
+   "color": "#1F8A70",
+   "sort": 2
+  },
+  {
+   "id": 4,
+   "name": "Beban proyek (K3, perizinan)",
+   "grp": "Operasional",
+   "kind": "pengeluaran",
+   "color": "#D8A31A",
+   "sort": 3
+  },
+  {
+   "id": 5,
+   "name": "Gaji & beban kantor",
+   "grp": "Operasional",
+   "kind": "pengeluaran",
+   "color": "#3C8DBC",
+   "sort": 4
+  },
+  {
+   "id": 6,
+   "name": "Pembelian peralatan",
+   "grp": "Investasi",
+   "kind": "pengeluaran",
+   "color": "#6C5CE7",
+   "sort": 5
+  },
+  {
+   "id": 7,
+   "name": "Prive pemilik",
+   "grp": "Pendanaan",
+   "kind": "pengeluaran",
+   "color": "#B56137",
+   "sort": 6
+  },
+  {
+   "id": 8,
+   "name": "Penerimaan termin proyek",
+   "grp": "Operasional",
+   "kind": "pemasukan",
+   "color": "#0E9F6E",
+   "sort": 7
+  },
+  {
+   "id": 9,
+   "name": "Penerimaan lain-lain",
+   "grp": "Operasional",
+   "kind": "pemasukan",
+   "color": "#57B894",
+   "sort": 8
+  },
+  {
+   "id": 10,
+   "name": "Setoran modal pemilik",
+   "grp": "Pendanaan",
+   "kind": "pemasukan",
+   "color": "#8E7CF0",
+   "sort": 9
+  },
+  {
+   "id": 11,
+   "name": "Penerimaan pinjaman bank",
+   "grp": "Pendanaan",
+   "kind": "pemasukan",
+   "color": "#5A6ACF",
+   "sort": 10
+  },
+  {
+   "id": 12,
+   "name": "Operasional Survei",
+   "grp": "Operasional",
+   "kind": "pengeluaran",
+   "color": "#3E653E",
+   "sort": 11
+  },
+  {
+   "id": 13,
+   "name": "Alat Tulis Kantor",
+   "grp": "Operasional",
+   "kind": "pengeluaran",
+   "color": "#FFAAFF",
+   "sort": 12
+  },
+  {
+   "id": 14,
+   "name": "Patty Cash",
+   "grp": "Operasional",
+   "kind": "pengeluaran",
+   "color": "#FF557F",
+   "sort": 13
+  }
+ ],
+ "transactions": [
+  {
+   "id": 223,
+   "project_id": 3,
+   "category_id": 14,
+   "date": "2026-12-04",
+   "description": "Konsumsi Makan RM Sabana Survei Pertama All Team",
+   "amount": 268000,
+   "kind": "pengeluaran",
+   "ref": "CO-001/PG-PNB/DPM-TOT/XII/2026",
+   "created_at": "2026-12-04T09:53:02.802Z"
+  },
+  {
+   "id": 224,
+   "project_id": 3,
+   "category_id": 14,
+   "date": "2026-12-04",
+   "description": "Jamuan Pak Joseph Siregar (Investor Proyek PNB TOT-DPM)",
+   "amount": 20000,
+   "kind": "pengeluaran",
+   "ref": "CO-001/PG-PNB/DPM-TOT/XII/2026",
+   "created_at": "2026-12-04T09:55:13.006Z"
+  }
+ ],
+ "cashflow": [
+  {
+   "id": 3,
+   "owner_id": 2,
+   "date": "2026-12-01",
+   "kind": "keluar",
+   "category": "Pembelian aset",
+   "description": "Kursi Kecil 6, Kursi 10 10",
+   "amount": 3200000,
+   "ref": "CO-001",
+   "created_at": "2026-11-30T13:36:12.558Z"
+  },
+  {
+   "id": 4,
+   "owner_id": 2,
+   "date": "2026-12-01",
+   "kind": "keluar",
+   "category": "Operasional kantor",
+   "description": "Print Warna SPK BPK Penabur",
+   "amount": 106000,
+   "ref": "CO-002",
+   "created_at": "2026-12-01T16:15:24.833Z"
+  },
+  {
+   "id": 5,
+   "owner_id": 2,
+   "date": "2026-12-01",
+   "kind": "keluar",
+   "category": "Entertainment",
+   "description": "Entertainment Pak Andi RM Alam Sari",
+   "amount": 300000,
+   "ref": "CO-003",
+   "created_at": "2026-12-02T04:51:27.466Z"
+  },
+  {
+   "id": 6,
+   "owner_id": 2,
+   "date": "2026-12-01",
+   "kind": "keluar",
+   "category": "Operasional kantor",
+   "description": "Isi Token Ruang 11",
+   "amount": 100000,
+   "ref": "CO-004",
+   "created_at": "2026-12-02T04:55:18.234Z"
+  },
+  {
+   "id": 7,
+   "owner_id": 2,
+   "date": "2026-12-01",
+   "kind": "keluar",
+   "category": "Operasional kantor",
+   "description": "Bayar Langganan Google",
+   "amount": 300000,
+   "ref": "CO-005",
+   "created_at": "2026-12-02T04:58:44.399Z"
+  },
+  {
+   "id": 8,
+   "owner_id": 2,
+   "date": "2026-12-01",
+   "kind": "keluar",
+   "category": "Konsumsi",
+   "description": "Konsumi 1 Desember",
+   "amount": 250000,
+   "ref": "CO-006",
+   "created_at": "2026-12-02T05:02:53.549Z"
+  },
+  {
+   "id": 9,
+   "owner_id": 2,
+   "date": "2026-12-01",
+   "kind": "keluar",
+   "category": "Operasional kantor",
+   "description": "E-toll",
+   "amount": 100000,
+   "ref": "CO-007",
+   "created_at": "2026-12-02T06:21:37.004Z"
+  },
+  {
+   "id": 10,
+   "owner_id": 2,
+   "date": "2026-12-03",
+   "kind": "keluar",
+   "category": "Transportasi",
+   "description": "Biaya Transportasi ke TBP",
+   "amount": 50000,
+   "ref": "CO-007",
+   "created_at": "2026-12-03T05:53:22.433Z"
+  },
+  {
+   "id": 11,
+   "owner_id": 2,
+   "date": "2026-12-04",
+   "kind": "keluar",
+   "category": "Konsumsi",
+   "description": "Konsumsi Survei RM Sabana TBP Kelapa Gading",
+   "amount": 268000,
+   "ref": "CO-008",
+   "created_at": "2026-12-04T07:36:43.434Z"
+  },
+  {
+   "id": 12,
+   "owner_id": 2,
+   "date": "2026-12-04",
+   "kind": "masuk",
+   "category": "Penjualan Aset",
+   "description": "Jual Kursi, Stok Lama",
+   "amount": 300000,
+   "ref": "CI-001",
+   "created_at": "2026-12-04T08:39:51.378Z"
+  },
+  {
+   "id": 13,
+   "owner_id": 2,
+   "date": "2026-12-04",
+   "kind": "keluar",
+   "category": "Patty Cash",
+   "description": "Uang keluar: Bang Gum",
+   "amount": 50000,
+   "ref": "CO-009",
+   "created_at": "2026-12-04T09:42:01.423Z"
+  },
+  {
+   "id": 14,
+   "owner_id": 2,
+   "date": "2026-12-04",
+   "kind": "keluar",
+   "category": "Entertainment",
+   "description": "Jamuan Pak Joseph Siregar (Investor Proyek PNB TOT-DPM)",
+   "amount": 20000,
+   "ref": "CO-010",
+   "created_at": "2026-12-04T09:56:46.246Z"
+  }
+ ],
+ "assets": [
+  {
+   "id": 1,
+   "owner_id": 2,
+   "code": "TRD001",
+   "name": "Kursi Kecil",
+   "category": "Tradable",
+   "location": "Kantor Pusat",
+   "acquired_date": "2026-12-01",
+   "cost": 750000,
+   "life_months": 6,
+   "status": "Aktif",
+   "note": "TRD001",
+   "created_at": "2026-11-30T14:22:05.537Z",
+   "quantity": 6
+  },
+  {
+   "id": 2,
+   "owner_id": 2,
+   "code": "TRD002",
+   "name": "Kursi Besar",
+   "category": "Tradable",
+   "location": "Kantor Pusat",
+   "acquired_date": "2026-12-01",
+   "cost": 2450000,
+   "quantity": 10,
+   "life_months": 6,
+   "status": "Aktif",
+   "note": "",
+   "created_at": "2026-12-01T03:25:29.431Z"
+  }
+ ],
+ "next": {
+  "projects": 4,
+  "categories": 15,
+  "transactions": 225,
+  "cashflow": 15,
+  "assets": 3
+ }
+}
